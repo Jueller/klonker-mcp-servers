@@ -1,0 +1,371 @@
+{
+  "name": "Weekly Open Research Papers Radar — OpenAlex, Crossref, arXiv & PubMed (Apify Standby)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis weekly automated literature-monitoring workflow queries **4 official free scientific APIs** — **OpenAlex**, **Crossref**, **arXiv**, and **Europe PMC / PubMed** — through one deduplicated, strictly **Non-PII** 256 MB Apify Standby endpoint (`klonker/open-research-papers-mcp`).\n\nIt automatically calculates a rolling publication year filter, fetches and deduplicates papers by DOI & title, splits incoming records, and branches them into:\n- **Priority Digest Branch (True):** Verified Open-Access papers or high-citation papers (`citationCount >= minCitations`), formatted into a clean Markdown literature brief with direct OA PDF links and posted to your webhook.\n- **Emerging Watchlist Branch (False):** Newer non-OA / early-citation papers compiled into a structured watchlist payload ready for Notion, Airtable, or Slack archiving.\n\n### Setup (n8n Cloud & Self-Hosted Compatible)\n1. Create a free Apify account and copy your Personal API Token (Apify Console -> Settings -> Integrations).\n2. Open **Search Open Research Papers (Standby MCP)** and attach a **Bearer Auth** credential (`httpBearerAuth`) with your Apify API Token.\n3. Open **Configure Research Topic, Year Filter & Webhook** to customize `query`, `sources`, `yearFrom`, `sortBy`, `minCitations`, and your Slack/Discord/Teams `digestWebhookUrl`.\n4. Execute once manually to preview both branches, then activate the weekly schedule.\n\n### Customization\n- Set `openAccessOnly` to `true` to retrieve exclusively open-access literature.\n- Connect a Notion, Airtable, or Postgres node after **Compile Emerging Non-OA Watchlist** to store non-OA papers for team review.\n- 6-tier Pay-Per-Event pricing: `$0.005` Free -> `$0.0028` Gold -> `$0.002` Diamond per deduplicated paper (`$0` on empty/error).",
+        "height": 620,
+        "width": 470,
+        "color": 3
+      },
+      "id": "sticky-overview",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-340, 20]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Weekly Schedule & Unified 4-API Scientific Query\nConfigures research topics, rolling publication year window, and citation threshold, then calls `klonker/open-research-papers-mcp` in one 256 MB Standby request (zero Google Scholar, 100% Non-PII).",
+        "height": 340,
+        "width": 740,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [170, 120]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Split, Branch (Open-Access / High-Citation vs. Watchlist) & Deliver Digest\nSplits deduplicated papers, prioritizes verified Open-Access and high-citation publications into a Markdown research digest, and routes remaining papers into an emerging watchlist.",
+        "height": 540,
+        "width": 1220,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [950, 120]
+    },
+    {
+      "parameters": {
+        "content": "### Credential & Webhook Config\nAttach your **Apify API Token (Bearer)** credential on **Search Open Research Papers (Standby MCP)** and replace `digestWebhookUrl` inside **Configure Research Topic, Year Filter & Webhook**.",
+        "height": 130,
+        "width": 330,
+        "color": 1
+      },
+      "id": "sticky-warn",
+      "name": "Setup Reminder Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [560, 490]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "weeks", "weeksInterval": 1 }]
+        }
+      },
+      "id": "trigger-weekly",
+      "name": "Weekly Research Radar Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [210, 280]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "query",
+              "value": "retrieval augmented generation",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "sources",
+              "value": "={{ ['openalex', 'crossref', 'arxiv', 'europe_pmc'] }}",
+              "type": "array"
+            },
+            {
+              "id": "r3",
+              "name": "yearFrom",
+              "value": "={{ $now.minus({ years: 1 }).year }}",
+              "type": "number"
+            },
+            {
+              "id": "r4",
+              "name": "openAccessOnly",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "r5",
+              "name": "sortBy",
+              "value": "citations_desc",
+              "type": "string"
+            },
+            {
+              "id": "r6",
+              "name": "limitPerSource",
+              "value": 8,
+              "type": "number"
+            },
+            {
+              "id": "r7",
+              "name": "maxTotalPapers",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "r8",
+              "name": "minCitations",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "r9",
+              "name": "digestWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR_WEBHOOK",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "configure-topic",
+      "name": "Configure Research Topic, Year Filter & Webhook",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--open-research-papers-mcp.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": {{ JSON.stringify($json.query) }},\n  \"sources\": {{ JSON.stringify($json.sources) }},\n  \"yearFrom\": {{ $json.yearFrom }},\n  \"openAccessOnly\": {{ $json.openAccessOnly }},\n  \"sortBy\": {{ JSON.stringify($json.sortBy) }},\n  \"limitPerSource\": {{ $json.limitPerSource }},\n  \"maxTotalPapers\": {{ $json.maxTotalPapers }}\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "call-research-mcp",
+      "name": "Search Open Research Papers (Standby MCP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 280],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "papers",
+        "options": {}
+      },
+      "id": "split-papers",
+      "name": "Split Deduplicated Papers",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [990, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-open-access",
+              "leftValue": "={{ $json.isOpenAccess === true }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            },
+            {
+              "id": "is-high-citation",
+              "leftValue": "={{ Number($json.citationCount || 0) >= Number($('Configure Research Topic, Year Filter & Webhook').first().json.minCitations || 25) }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "filter-oa-or-cited",
+      "name": "Filter Open-Access or High-Citation Papers",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1220, 280]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const papers = $input.all().map((i) => i.json);\nif (papers.length === 0) return [];\nconst cfg = $('Configure Research Topic, Year Filter & Webhook').first().json;\nconst webhookUrl = String(cfg.digestWebhookUrl || '').trim();\nconst topic = String(cfg.query || 'Research').trim();\nconst lines = papers.slice(0, 15).map((p, idx) => {\n  const cites = p.citationCount !== null && p.citationCount !== undefined ? `${p.citationCount} citations` : 'preprint';\n  const oaTag = p.isOpenAccess ? 'OA' : 'Closed';\n  const sources = Array.isArray(p.sourcesFoundIn) ? p.sourcesFoundIn.join('+') : p.source;\n  const pdfPart = p.openAccessPdfUrl ? ` | [PDF](${p.openAccessPdfUrl})` : '';\n  const doiPart = p.doi ? ` | DOI: \\`${p.doi}\\`` : '';\n  const instPart = Array.isArray(p.institutions) && p.institutions.length ? ` — _${p.institutions.slice(0, 2).join(', ')}_` : '';\n  return `${idx + 1}. **[${p.title}](${p.officialUrl})** (${p.publishedYear || 'n.d.'}, ${p.venue || sources}, ${cites}, ${oaTag})${doiPart}${pdfPart}${instPart}`;\n});\nconst digestMarkdown = [\n  `### Weekly Open Research Radar: \"${topic}\" (${papers.length} priority papers)`,\n  `Sources: OpenAlex, Crossref, arXiv & Europe PMC (DOI-deduplicated, 100% Non-PII)`,\n  '',\n  ...lines,\n].join('\\n');\nreturn [{ json: { topic, priorityPaperCount: papers.length, digestWebhookUrl: webhookUrl, digestMarkdown } }];"
+      },
+      "id": "format-digest",
+      "name": "Format Markdown Literature Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1470, 210]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-digest-webhook",
+              "leftValue": "={{ $json.digestWebhookUrl.startsWith('https://') && !$json.digestWebhookUrl.includes('REPLACE/WITH/YOUR_WEBHOOK') }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-digest-webhook",
+      "name": "Is Digest Webhook Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1710, 210]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.digestWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.digestMarkdown) }}\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "send-webhook",
+      "name": "Send Weekly Literature Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1950, 210]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const papers = $input.all().map((i) => i.json);\nif (papers.length === 0) return [];\nconst topic = String($('Configure Research Topic, Year Filter & Webhook').first().json.query || 'Research').trim();\nreturn [{\n  json: {\n    topic,\n    watchlistCount: papers.length,\n    papers: papers.map((p) => ({\n      citationKey: p.citationKey,\n      title: p.title,\n      doi: p.doi,\n      publishedYear: p.publishedYear,\n      venue: p.venue,\n      citationCount: p.citationCount,\n      officialUrl: p.officialUrl,\n    })),\n  },\n}];"
+      },
+      "id": "compile-watchlist",
+      "name": "Compile Emerging Non-OA Watchlist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1470, 460]
+    }
+  ],
+  "connections": {
+    "Weekly Research Radar Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Research Topic, Year Filter & Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Research Topic, Year Filter & Webhook": {
+      "main": [
+        [
+          {
+            "node": "Search Open Research Papers (Standby MCP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Open Research Papers (Standby MCP)": {
+      "main": [
+        [
+          {
+            "node": "Split Deduplicated Papers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Deduplicated Papers": {
+      "main": [
+        [
+          {
+            "node": "Filter Open-Access or High-Citation Papers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Open-Access or High-Citation Papers": {
+      "main": [
+        [
+          {
+            "node": "Format Markdown Literature Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compile Emerging Non-OA Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Markdown Literature Digest": {
+      "main": [
+        [
+          {
+            "node": "Is Digest Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Digest Webhook Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Literature Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

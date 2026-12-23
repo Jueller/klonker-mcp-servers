@@ -1,0 +1,478 @@
+{
+  "name": "Bulk Brand Domain Availability & Non-PII RDAP/DNS Checker (Apify Standby)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis production webhook & manual workflow checks bulk domain availability and Non-PII RDAP/DNS lifecycle status using the 256 MB `klonker/domain-availability-rdap` Apify Standby API.\n\n1. Trigger via **Incoming Domain Check Webhook** (`POST`) or **Manual Test Trigger** with explicit `domains` and/or brand `baseNames` + `tlds`.\n2. **Validate & Expand Names/TLDs** sanitizes inputs, expands `baseNames × tlds`, deduplicates, and caps at 100 domains (returning HTTP `400` immediately if empty without spending Apify credits).\n3. **Check Domain Availability & RDAP** calls the 256 MB Apify Standby endpoint to verify DNS (`NS`/`SOA`/`A`/`AAAA`/`MX`) + authoritative Non-PII IANA RDAP (`registrar`, `expiresDate`, `daysUntilExpiry`, `isExpiringSoon`, `dnssecSigned`).\n4. Guards empty results, splits per-domain items, routes each domain into **Available**, **Expiring Soon**, or **Taken / Unknown** branches, merges, aggregates, and responds with HTTP `200` JSON.\n\n### Setup (n8n Cloud & Self-Hosted Compatible)\n1. Create a free Apify account and copy your Personal API Token (Apify Console -> Settings -> Integrations).\n2. Open **Check Domain Availability & RDAP** and select or create an **Apify API Token (Bearer)** (`httpBearerAuth`) credential.\n3. Click **Execute workflow** to test with **Manual Test Trigger**, or activate and send a `POST` request to **Incoming Domain Check Webhook** with `{\"baseNames\": [\"mybrand\"], \"tlds\": [\"com\", \"io\", \"ai\", \"de\", \"eu\", \"dev\"]}`.\n\n### Customization\n- Connect **Tag Available Opportunity** directly to Slack, Notion, or Airtable to capture open brand domains.\n- Connect **Tag Expiring Soon Alert** to a domain drop-watch channel or CRM reminder (default threshold: `60` days).\n- Override `expiringSoonDays` or `maxChecks` in the incoming JSON payload.",
+        "height": 620,
+        "width": 460,
+        "color": 3
+      },
+      "id": "sticky-overview",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-360, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger, Validate & Expand Names × TLDs\nAccepts Webhook POST requests or Manual test runs. Expands `baseNames × tlds`, deduplicates explicit `domains`, and caps at 100 checks before spending any Apify credits.",
+        "height": 420,
+        "width": 760,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, 100]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Bulk RDAP + DNS Availability Check\nCalls the 256 MB Apify Standby API via native Bearer Auth, guards empty results so webhooks never hang, splits per-domain objects, and normalizes flat GDPR-clean fields.",
+        "height": 340,
+        "width": 940,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [940, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Multi-Branch Routing & HTTP 200 JSON Response\nRoutes each domain into `available_to_register` vs. `expiring_soon_watch` (<= 60 days) vs. `taken_or_unknown`, merges all 3 branches, aggregates, and responds HTTP 200.",
+        "height": 540,
+        "width": 1340,
+        "color": 7
+      },
+      "id": "sticky-sec-3",
+      "name": "Section 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1920, 40]
+    },
+    {
+      "parameters": {
+        "content": "### Bearer Auth Credential\nAttach your **Apify API Token (Bearer)** credential on **Check Domain Availability & RDAP** (`$0.003` Free -> `$0.0012` Diamond/domain; `$0` when `unknown` or on errors).",
+        "height": 120,
+        "width": 300,
+        "color": 1
+      },
+      "id": "sticky-warning",
+      "name": "Credential Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [960, 500]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "check-domain-availability",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-in",
+      "name": "Incoming Domain Check Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 220]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [180, 390]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "m1", "name": "domains", "value": "={{ ['example.com'] }}", "type": "array" },
+            { "id": "m2", "name": "baseNames", "value": "={{ ['klonker-launch-demo'] }}", "type": "array" },
+            { "id": "m3", "name": "tlds", "value": "={{ ['com', 'io', 'ai', 'de', 'eu', 'dev'] }}", "type": "array" },
+            { "id": "m4", "name": "expiringSoonDays", "value": 60, "type": "number" },
+            { "id": "m5", "name": "maxChecks", "value": 25, "type": "number" }
+          ]
+        }
+      },
+      "id": "manual-sample",
+      "name": "Sample Brand Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [360, 390]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const raw = $input.first().json.body ?? $input.first().json ?? {};\nconst explicit = Array.isArray(raw.domains) ? raw.domains : [];\nconst baseNames = Array.isArray(raw.baseNames) ? raw.baseNames : [];\nconst rawTlds = Array.isArray(raw.tlds) && raw.tlds.length > 0 ? raw.tlds : ['com', 'io', 'ai', 'de', 'eu', 'dev'];\nconst maxChecks = Math.min(Math.max(Number(raw.maxChecks) || 100, 1), 100);\nconst expiringSoonDays = Math.min(Math.max(Number(raw.expiringSoonDays) || 60, 1), 365);\n\nconst seen = new Set();\nconst expanded = [];\nconst pushDomain = (val) => {\n  const clean = String(val || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split('/')[0].replace(/^\\.+|\\.+$/g, '');\n  if (!clean || !clean.includes('.') || clean.includes(' ') || seen.has(clean)) return;\n  seen.add(clean);\n  expanded.push(clean);\n};\n\nfor (const d of explicit) pushDomain(d);\n\nconst tlds = rawTlds\n  .map((t) => String(t || '').trim().toLowerCase().replace(/^\\.+|\\.+$/g, ''))\n  .filter(Boolean);\n\nfor (const base of baseNames) {\n  const cleanBase = String(base || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split('/')[0].replace(/^\\.+|\\.+$/g, '');\n  if (!cleanBase || cleanBase.includes(' ')) continue;\n  for (const tld of tlds) pushDomain(`${cleanBase}.${tld}`);\n}\n\nconst domains = expanded.slice(0, maxChecks);\nreturn [{ json: { domains, domainCount: domains.length, expiringSoonDays, isValid: domains.length > 0 } }];"
+      },
+      "id": "code-validate-expand",
+      "name": "Validate & Expand Names/TLDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, 290]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid-check",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-valid",
+      "name": "Has Valid Candidates?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [740, 290]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Provide at least one domain in domains[] or one brand name in baseNames[] (with optional tlds[]).\"}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "respond-400",
+      "name": "Respond 400 Invalid Input",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [740, 560]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--domain-availability-rdap.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"expiringSoonDays\": {{ $json.expiringSoonDays }},\n  \"timeoutMs\": 10000\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "call-checker",
+      "name": "Check Domain Availability & RDAP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [980, 290],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-results",
+              "leftValue": "={{ Array.isArray($json.results) && $json.results.length > 0 }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-has-results",
+      "name": "Has Checked Results?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1220, 290]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ totalChecked: 0, availableDomains: [], expiringSoonDomains: [], domains: [], errors: $json.errors || [] }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-empty",
+      "name": "Respond 200 Empty Results",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1220, 520]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "id": "split-results",
+      "name": "Split Domain Results",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [1460, 290]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "f1", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "f2", "name": "apexDomain", "value": "={{ $json.apexDomain }}", "type": "string" },
+            { "id": "f3", "name": "tld", "value": "={{ $json.tld }}", "type": "string" },
+            { "id": "f4", "name": "availability", "value": "={{ $json.availability }}", "type": "string" },
+            { "id": "f5", "name": "confidence", "value": "={{ $json.confidence }}", "type": "string" },
+            { "id": "f6", "name": "isExpiringSoon", "value": "={{ Boolean($json.isExpiringSoon) }}", "type": "boolean" },
+            { "id": "f7", "name": "daysUntilExpiry", "value": "={{ $json.daysUntilExpiry ?? -1 }}", "type": "number" },
+            { "id": "f8", "name": "registrar", "value": "={{ $json.rdap?.registrar || '' }}", "type": "string" },
+            { "id": "f9", "name": "expiresDate", "value": "={{ $json.rdap?.expiresDate || '' }}", "type": "string" },
+            { "id": "f10", "name": "dnssecSigned", "value": "={{ $json.rdap?.dnssecSigned ?? false }}", "type": "boolean" },
+            { "id": "f11", "name": "hasNsOrSoa", "value": "={{ Boolean($json.dns?.hasNsOrSoa) }}", "type": "boolean" },
+            { "id": "f12", "name": "rdapStatus", "value": "={{ $json.rdap?.status || 'error' }}", "type": "string" }
+          ]
+        }
+      },
+      "id": "normalize-record",
+      "name": "Normalize Non-PII Availability Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1690, 290]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "avail-check",
+              "leftValue": "={{ $json.availability }}",
+              "rightValue": "likely_available",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-available",
+      "name": "Route Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1960, 290]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "b1", "name": "actionBucket", "value": "available_to_register", "type": "string" }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "tag-available",
+      "name": "Tag Available Opportunity",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2380, 140]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "registered-check",
+              "leftValue": "={{ $json.availability }}",
+              "rightValue": "registered",
+              "operator": { "type": "string", "operation": "equals" }
+            },
+            {
+              "id": "expiring-check",
+              "leftValue": "={{ $json.isExpiringSoon }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-expiring-soon",
+      "name": "Route Expiring Soon?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2170, 380]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "b2", "name": "actionBucket", "value": "expiring_soon_watch", "type": "string" }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "tag-expiring",
+      "name": "Tag Expiring Soon Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2380, 310]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "b3", "name": "actionBucket", "value": "taken_or_unknown", "type": "string" }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "tag-taken",
+      "name": "Tag Taken or Unknown",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2380, 460]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "id": "merge-buckets",
+      "name": "Merge Routed Domains",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [2640, 290]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "domains",
+        "options": {}
+      },
+      "id": "aggregate-all",
+      "name": "Aggregate Checked Domains",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [2860, 290]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ totalChecked: $json.domains.length, availableDomains: $json.domains.filter((d) => d.actionBucket === 'available_to_register').map((d) => d.domain), expiringSoonDomains: $json.domains.filter((d) => d.actionBucket === 'expiring_soon_watch').map((d) => d.domain), takenOrUnknownCount: $json.domains.filter((d) => d.actionBucket === 'taken_or_unknown').length, domains: $json.domains }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-200",
+      "name": "Respond 200 Availability JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [3080, 290]
+    }
+  ],
+  "connections": {
+    "Incoming Domain Check Webhook": {
+      "main": [[{ "node": "Validate & Expand Names/TLDs", "type": "main", "index": 0 }]]
+    },
+    "Manual Test Trigger": {
+      "main": [[{ "node": "Sample Brand Payload", "type": "main", "index": 0 }]]
+    },
+    "Sample Brand Payload": {
+      "main": [[{ "node": "Validate & Expand Names/TLDs", "type": "main", "index": 0 }]]
+    },
+    "Validate & Expand Names/TLDs": {
+      "main": [[{ "node": "Has Valid Candidates?", "type": "main", "index": 0 }]]
+    },
+    "Has Valid Candidates?": {
+      "main": [
+        [{ "node": "Check Domain Availability & RDAP", "type": "main", "index": 0 }],
+        [{ "node": "Respond 400 Invalid Input", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Domain Availability & RDAP": {
+      "main": [[{ "node": "Has Checked Results?", "type": "main", "index": 0 }]]
+    },
+    "Has Checked Results?": {
+      "main": [
+        [{ "node": "Split Domain Results", "type": "main", "index": 0 }],
+        [{ "node": "Respond 200 Empty Results", "type": "main", "index": 0 }]
+      ]
+    },
+    "Split Domain Results": {
+      "main": [[{ "node": "Normalize Non-PII Availability Record", "type": "main", "index": 0 }]]
+    },
+    "Normalize Non-PII Availability Record": {
+      "main": [[{ "node": "Route Available?", "type": "main", "index": 0 }]]
+    },
+    "Route Available?": {
+      "main": [
+        [{ "node": "Tag Available Opportunity", "type": "main", "index": 0 }],
+        [{ "node": "Route Expiring Soon?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Tag Available Opportunity": {
+      "main": [[{ "node": "Merge Routed Domains", "type": "main", "index": 0 }]]
+    },
+    "Route Expiring Soon?": {
+      "main": [
+        [{ "node": "Tag Expiring Soon Alert", "type": "main", "index": 0 }],
+        [{ "node": "Tag Taken or Unknown", "type": "main", "index": 0 }]
+      ]
+    },
+    "Tag Expiring Soon Alert": {
+      "main": [[{ "node": "Merge Routed Domains", "type": "main", "index": 1 }]]
+    },
+    "Tag Taken or Unknown": {
+      "main": [[{ "node": "Merge Routed Domains", "type": "main", "index": 2 }]]
+    },
+    "Merge Routed Domains": {
+      "main": [[{ "node": "Aggregate Checked Domains", "type": "main", "index": 0 }]]
+    },
+    "Aggregate Checked Domains": {
+      "main": [[{ "node": "Respond 200 Availability JSON", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

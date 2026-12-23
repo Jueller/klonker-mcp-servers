@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Jueller/klonker-domain-availability-rdap",
+  "title": "Klonker Bulk Domain Availability & Non-PII RDAP/DNS Checker",
+  "description": "Bulk domain availability & Non-PII RDAP/DNS expiry checker with brand baseName x TLD expansion.",
+  "version": "1.0.0",
+  "websiteUrl": "https://apify.com/klonker/domain-availability-rdap",
+  "repository": {
+    "url": "https://github.com/Jueller/klonker-mcp-servers",
+    "source": "github",
+    "id": "1508675786",
+    "subfolder": "servers/domain-availability-rdap"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/Jueller/klonker-mcp-servers/main/assets/icons/domain-availability-rdap.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://klonker--domain-availability-rdap.apify.actor/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Apify API token formatted as 'Bearer <YOUR_APIFY_TOKEN>'",
+          "isRequired": true,
+          "isSecret": true,
+          "placeholder": "Bearer apify_api_..."
+        }
+      ]
+    }
+  ]
+}

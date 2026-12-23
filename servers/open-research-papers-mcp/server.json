@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Jueller/klonker-open-research-papers-mcp",
+  "title": "Klonker Open Research Papers MCP (OpenAlex, Crossref, arXiv & PubMed)",
+  "description": "Unified Non-PII open scientific paper search across OpenAlex, Crossref, arXiv & Europe PMC.",
+  "version": "1.0.0",
+  "websiteUrl": "https://apify.com/klonker/open-research-papers-mcp",
+  "repository": {
+    "url": "https://github.com/Jueller/klonker-mcp-servers",
+    "source": "github",
+    "id": "1508675786",
+    "subfolder": "servers/open-research-papers-mcp"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/Jueller/klonker-mcp-servers/main/assets/icons/open-research-papers-mcp.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://klonker--open-research-papers-mcp.apify.actor/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Apify API token formatted as 'Bearer <YOUR_APIFY_TOKEN>'",
+          "isRequired": true,
+          "isSecret": true,
+          "placeholder": "Bearer apify_api_..."
+        }
+      ]
+    }
+  ]
+}

@@ -3,11 +3,12 @@
   "name": "io.github.Jueller/klonker-gov-filings-gateway",
   "title": "Klonker EU TED, SEC EDGAR & USASpending Gov Gateway",
   "description": "Unified Non-PII gateway for EU TED v3 tenders, SEC EDGAR filings, USASpending awards & SAM.gov.",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "websiteUrl": "https://apify.com/klonker/gov-filings-gateway",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",
     "source": "github",
+    "id": "1508675786",
     "subfolder": "servers/gov-filings-gateway"
   },
   "icons": [

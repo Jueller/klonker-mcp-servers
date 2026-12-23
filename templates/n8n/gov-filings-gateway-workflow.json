@@ -166,7 +166,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const items = $input.all().map((i) => i.json);\nif (items.length === 0) return [];\nconst webhookUrl = String($('Configure Search Filters & Webhook').first().json.digestWebhookUrl || '').trim();\nconst procurement = items.filter((r) => r.recordType !== 'corporate_filing');\nconst filings = items.filter((r) => r.recordType === 'corporate_filing');\nconst fmt = (r) => `- [${r.source.toUpperCase()} | ${r.jurisdiction}] **${r.organizationName || 'Authority'}**: ${r.title}${r.amount ? ` (${r.amount.toLocaleString()} ${r.currency || ''})` : ''} — ${r.officialUrl}`;\nconst sections = [\n  `### Daily Gov Procurement & Corporate Filings Brief (${items.length} records)`,\n  procurement.length ? `\\n**Public Tenders & Awards (${procurement.length}):**\\n` + procurement.slice(0, 15).map(fmt).join('\\n') : '',\n  filings.length ? `\\n**SEC Corporate Filings (${filings.length}):**\\n` + filings.slice(0, 10).map(fmt).join('\\n') : '',\n].filter(Boolean).join('\\n');\nreturn [{ json: { totalRecords: items.length, procurementCount: procurement.length, filingsCount: filings.length, digestWebhookUrl: webhookUrl, digestMarkdown: sections } }];"
+        "jsCode": "const items = $input.all().map((i) => i.json);\nif (items.length === 0) return [];\nconst webhookUrl = String($('Configure Search Filters & Webhook').first().json.digestWebhookUrl || '').trim();\nconst procurement = items.filter((r) => r.recordType !== 'corporate_filing');\nconst filings = items.filter((r) => r.recordType === 'corporate_filing');\nconst fmt = (r) => `- [${r.source.toUpperCase()} | ${r.jurisdiction}] **${r.organizationName || 'Authority'}**: ${r.title}${r.amount ? ` (${[r.amount.toLocaleString(), r.currency].filter(Boolean).join(' ')})` : ''} — ${r.officialUrl}`;\nconst sections = [\n  `### Daily Gov Procurement & Corporate Filings Brief (${items.length} records)`,\n  procurement.length ? `\\n**Public Tenders & Awards (${procurement.length}):**\\n` + procurement.slice(0, 15).map(fmt).join('\\n') : '',\n  filings.length ? `\\n**SEC Corporate Filings (${filings.length}):**\\n` + filings.slice(0, 10).map(fmt).join('\\n') : '',\n].filter(Boolean).join('\\n');\nreturn [{ json: { totalRecords: items.length, procurementCount: procurement.length, filingsCount: filings.length, digestWebhookUrl: webhookUrl, digestMarkdown: sections } }];"
       },
       "id": "format-brief",
       "name": "Compile Categorized Markdown Brief",
@@ -180,7 +180,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {

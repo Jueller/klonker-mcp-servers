@@ -96,7 +96,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {
@@ -118,7 +119,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={\"error\":\"Provide a non-empty JSON array under body.domains (e.g. {\\\"domains\\\":[\\\"cloudflare.com\\\"]}).\"}",
+        "responseBody": "{\"error\":\"Provide a non-empty JSON array under body.domains (e.g. {\\\"domains\\\":[\\\"cloudflare.com\\\"]}).\"}",
         "options": {
           "responseCode": 400
         }
@@ -169,7 +170,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {
@@ -242,7 +244,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 2
           },
           "conditions": [
             {

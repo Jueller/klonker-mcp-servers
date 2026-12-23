@@ -30,7 +30,7 @@ jobs:
           chmod +x mcp-publisher
           ./mcp-publisher --version
 
-      - name: Validate all 3 server.json manifests
+      - name: Validate all server.json manifests
         run: |
           for manifest in servers/*/server.json; do
             echo "=== Validating ${manifest} ==="
@@ -40,9 +40,9 @@ jobs:
       - name: Authenticate via GitHub OIDC
         run: ./mcp-publisher login github-oidc
 
-      - name: Publish all 3 MCP servers to registry.modelcontextprotocol.io
+      - name: Publish all MCP servers to registry.modelcontextprotocol.io
         run: |
           for manifest in servers/*/server.json; do
             echo "=== Publishing ${manifest} ==="
-            ./mcp-publisher publish "${manifest}"
+            ./mcp-publisher publish --skip-existing "${manifest}"
           done

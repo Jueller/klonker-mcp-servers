@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "klonker-apify-global-mcp": {
+      "url": "https://mcp.apify.com/?tools=klonker/ai-readiness-auditor,klonker/domain-stack-profiler,klonker/gov-filings-gateway",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
+    }
+  }
+}

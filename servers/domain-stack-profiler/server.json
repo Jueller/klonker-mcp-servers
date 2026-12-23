@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Jueller/klonker-domain-stack-profiler",
+  "title": "Klonker Domain Tech-Stack, DNS, DMARC & SSL Profiler",
+  "description": "Detect CMS/Shopify themes, tech stack, DNS, SPF/DMARC, TLS expiry & Non-PII RDAP metadata.",
+  "version": "1.0.5",
+  "websiteUrl": "https://apify.com/klonker/domain-stack-profiler",
+  "repository": {
+    "url": "https://github.com/Jueller/klonker-mcp-servers",
+    "source": "github",
+    "subfolder": "servers/domain-stack-profiler"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/Jueller/klonker-mcp-servers/main/assets/icons/domain-stack-profiler.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://klonker--domain-stack-profiler.apify.actor/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Apify API token formatted as 'Bearer <YOUR_APIFY_TOKEN>'",
+          "isRequired": true,
+          "isSecret": true,
+          "placeholder": "Bearer apify_api_..."
+        }
+      ]
+    }
+  ]
+}

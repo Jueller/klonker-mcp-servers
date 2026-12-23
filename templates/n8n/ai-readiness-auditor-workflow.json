@@ -1,0 +1,265 @@
+{
+  "name": "Weekly AI-Readiness, llms.txt & Broken-Link SEO Monitor with Severity Routing (Apify Standby)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis scheduled SEO & GEO monitoring workflow audits your portfolio of public websites every week via the lightweight 256 MB `klonker/ai-readiness-auditor` Apify Standby API. It evaluates `robots.txt` policies across 10 major AI crawlers (`GPTBot`, `ClaudeBot`, `Google-Extended`, `PerplexityBot`), validates `llms.txt` / `llms-full.txt`, streams XML sitemaps (`.gz` & indexes), checks canonicals & broken links, and computes a deterministic 0–100 `aiReadinessScore`.\n\nEach audited domain is classified into **Critical** (broken links or score < 60), **Warning** (score 60–84 or missing `llms.txt`), or **Healthy**, formatted into a single Markdown digest, and posted to your alert webhook only when issues need attention.\n\n### Setup (n8n Cloud & Self-Hosted Compatible)\n1. Create a free Apify account and copy your Personal API Token from Apify Console -> Settings -> Integrations.\n2. Open **Run AI-Readiness Auditor (256 MB Standby)** and create a **Bearer Auth** credential (`httpBearerAuth`) with your Apify API Token.\n3. Open **Define Target Domains & Alert Config**, replace the example `domains` with your websites, and paste your Slack/Discord/Teams incoming webhook URL into `alertWebhookUrl`.\n4. Run once manually to verify the audit summary, then activate the weekly trigger.\n\n### Customization\n- Adjust `maxSitemapUrlsToSample` (0–50) to balance crawl depth vs. Tiered Pay-Per-Event pricing (`$0.006` Free -> `$0.0035` Gold per domain; `$0.0015` -> `$0.0008` per detail URL; `$0` on network failure).\n- Swap **Post SEO Digest Webhook** for Notion, Linear, Jira, or Gmail.",
+        "height": 560,
+        "width": 460,
+        "color": 3
+      },
+      "id": "sticky-overview",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-320, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Schedule & Execute 256 MB AI-Readiness Audit\nRuns weekly against your target domain list using pure HTTP/XML streaming (zero browser overhead, 100% Non-PII) with native Bearer Auth.",
+        "height": 340,
+        "width": 720,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Split, Classify Severity & Deliver Digest\nClassifies each domain individually (`runOnceForEachItem`), filters out healthy domains, builds one Markdown brief, and posts when `alertWebhookUrl` is configured.",
+        "height": 340,
+        "width": 1380,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [940, 140]
+    },
+    {
+      "parameters": {
+        "content": "### Credential & Webhook Config\nAttach your **Apify API Token (Bearer)** credential on the HTTP Request node and set `alertWebhookUrl` inside **Define Target Domains & Alert Config**.",
+        "height": 120,
+        "width": 310,
+        "color": 1
+      },
+      "id": "sticky-warn",
+      "name": "Setup Reminder Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [600, 500]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "weeks", "weeksInterval": 1 }]
+        }
+      },
+      "id": "trigger-weekly",
+      "name": "Weekly SEO Audit Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 290]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg1",
+              "name": "domains",
+              "value": "={{ ['example.com', 'docs.apify.com', 'cloudflare.com'] }}",
+              "type": "array"
+            },
+            { "id": "cfg2", "name": "maxSitemapUrlsToSample", "value": 10, "type": "number" },
+            { "id": "cfg3", "name": "maxChildSitemaps", "value": 5, "type": "number" },
+            {
+              "id": "cfg4",
+              "name": "alertWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR_WEBHOOK",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-targets",
+      "name": "Define Target Domains & Alert Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 290]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--ai-readiness-auditor.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"maxSitemapUrlsToSample\": {{ $json.maxSitemapUrlsToSample }},\n  \"maxChildSitemaps\": {{ $json.maxChildSitemaps }}\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "call-ai-readiness",
+      "name": "Run AI-Readiness Auditor (256 MB Standby)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 290],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "id": "split-results",
+      "name": "Split Domain Audits",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [980, 290]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item.json;\nconst score = item.aiReadinessScore ?? 0;\nconst broken = item.summary?.brokenUrlCount ?? 0;\nconst hasLlms = Boolean(item.llmsTxt?.exists);\nlet severity = 'healthy';\nif (broken > 0 || score < 60) severity = 'critical';\nelse if (score < 85 || !hasLlms) severity = 'warning';\nreturn {\n  json: {\n    domain: item.domain,\n    severity,\n    aiReadinessScore: score,\n    brokenUrlCount: broken,\n    llmsTxtExists: hasLlms,\n    canonicalUrl: item.homepage?.canonicalUrl || '',\n    aiBotsAllowed: item.robots?.aiBotsAllowedCount ?? 0,\n    issues: item.issues ?? [],\n    needsAlert: severity !== 'healthy',\n  },\n};"
+      },
+      "id": "classify-severity",
+      "name": "Classify SEO & GEO Severity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 290]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "needs-alert",
+              "leftValue": "={{ $json.needsAlert }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "filter-alerts",
+      "name": "Keep Domains Needing Action",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [1420, 290]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst webhookUrl = String($('Define Target Domains & Alert Config').first().json.alertWebhookUrl || '').trim();\nconst lines = rows.map((r) => `- [${r.severity.toUpperCase()}] **${r.domain}**: score ${r.aiReadinessScore}/100, broken=${r.brokenUrlCount}, llms.txt=${r.llmsTxtExists}, issues=${r.issues.join(', ') || 'none'}`);\nreturn [{ json: { alertCount: rows.length, alertWebhookUrl: webhookUrl, digestMarkdown: `Weekly AI-Readiness & Technical SEO Digest (${rows.length} sites need action):\\n` + lines.join('\\n') } }];"
+      },
+      "id": "build-digest",
+      "name": "Format Consolidated SEO Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1640, 290]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-webhook",
+              "leftValue": "={{ $json.alertWebhookUrl.startsWith('https://') && !$json.alertWebhookUrl.includes('REPLACE/WITH/YOUR_WEBHOOK') }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-webhook-configured",
+      "name": "Is Alert Webhook Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1860, 290]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.alertWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.digestMarkdown) }}\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "send-alert",
+      "name": "Post SEO Digest Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2100, 290]
+    }
+  ],
+  "connections": {
+    "Weekly SEO Audit Schedule": {
+      "main": [[{ "node": "Define Target Domains & Alert Config", "type": "main", "index": 0 }]]
+    },
+    "Define Target Domains & Alert Config": {
+      "main": [[{ "node": "Run AI-Readiness Auditor (256 MB Standby)", "type": "main", "index": 0 }]]
+    },
+    "Run AI-Readiness Auditor (256 MB Standby)": {
+      "main": [[{ "node": "Split Domain Audits", "type": "main", "index": 0 }]]
+    },
+    "Split Domain Audits": {
+      "main": [[{ "node": "Classify SEO & GEO Severity", "type": "main", "index": 0 }]]
+    },
+    "Classify SEO & GEO Severity": {
+      "main": [[{ "node": "Keep Domains Needing Action", "type": "main", "index": 0 }]]
+    },
+    "Keep Domains Needing Action": {
+      "main": [[{ "node": "Format Consolidated SEO Digest", "type": "main", "index": 0 }]]
+    },
+    "Format Consolidated SEO Digest": {
+      "main": [[{ "node": "Is Alert Webhook Configured?", "type": "main", "index": 0 }]]
+    },
+    "Is Alert Webhook Configured?": {
+      "main": [
+        [{ "node": "Post SEO Digest Webhook", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

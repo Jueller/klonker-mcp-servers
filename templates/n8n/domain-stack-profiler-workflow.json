@@ -1,0 +1,396 @@
+{
+  "name": "B2B Domain Tech-Stack, Shopify-Theme, DMARC & SSL Risk Enricher (Apify Standby)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis production webhook workflow enriches B2B domains in real time using the 256 MB `klonker/domain-stack-profiler` Apify Standby API and tags domains with weak email security (`DMARC none/missing`) or expiring SSL certificates (`< 30 days`).\n\n1. Receives a `POST` payload containing a `domains` array via **Incoming Domain Webhook**.\n2. Validates, lowercases, and deduplicates domains (returning an immediate HTTP `400` JSON error if empty without spending Apify credits).\n3. Queries the deterministic Apify Standby endpoint to detect CMS/Shopify theme, CDN, mail provider, SPF/DMARC posture, TLS/SSL expiry, and strictly **Non-PII RDAP** registration dates.\n4. Guards empty results (so the webhook never hangs), normalizes flat CRM fields, tags each domain as `attention_required` or `healthy`, merges and aggregates all records, and responds with HTTP `200` JSON.\n\n### Setup (n8n Cloud & Self-Hosted Compatible)\n1. Create a free Apify account and copy your Personal API Token (Apify Console -> Settings -> Integrations).\n2. Open **Profile Domain Tech-Stack & DNS/SSL** and select or create an **Apify API Token (Bearer)** (`httpBearerAuth`) credential.\n3. Activate this workflow and copy the **Incoming Domain Webhook** URL.\n4. Send a test `POST` request with `{\"domains\": [\"cloudflare.com\", \"example.com\"]}` to receive the enriched JSON response.\n\n### Customization\n- Connect **Aggregate Enriched Domains** to HubSpot, Pipedrive, Postgres, or Airtable to store B2B technographics.\n- Attach a Slack/Teams node after **Tag High-Risk Domain** if you also want real-time security alerts.\n- Adjust the SSL warning threshold (`30` days) inside **Flag Weak DMARC or Expiring SSL**.",
+        "height": 580,
+        "width": 460,
+        "color": 3
+      },
+      "id": "sticky-overview",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-320, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Receive & Validate Input\nSanitizes, trims, and deduplicates incoming domains. Empty or malformed requests immediately receive an HTTP 400 error without spending any Apify credits.",
+        "height": 340,
+        "width": 720,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Enrich Tech-Stack, DNS, SSL & Non-PII RDAP\nCalls the 256 MB Apify Standby API via native Bearer Auth, guards empty results so the webhook never hangs, splits per-domain objects, and maps flat GDPR-clean CRM fields.",
+        "height": 340,
+        "width": 920,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [940, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Security Status Tagging & HTTP 200 Response\nTags domains with expiring SSL (<30d) or weak/missing DMARC as `attention_required` vs. `healthy`, merges both branches, aggregates into one JSON payload, and responds HTTP 200.",
+        "height": 420,
+        "width": 1160,
+        "color": 7
+      },
+      "id": "sticky-sec-3",
+      "name": "Section 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1900, 100]
+    },
+    {
+      "parameters": {
+        "content": "### Bearer Auth Credential\nAttach your **Apify API Token (Bearer)** credential on **Profile Domain Tech-Stack & DNS/SSL** (`$0.005` Free -> `$0.0028` Gold/domain; `$0` on errors).",
+        "height": 120,
+        "width": 290,
+        "color": 1
+      },
+      "id": "sticky-warning",
+      "name": "Credential Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [960, 500]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "enrich-domain-stack",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-in",
+      "name": "Incoming Domain Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 290]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const raw = $input.first().json.body?.domains;\nconst list = Array.isArray(raw) ? raw : [];\nconst cleaned = [...new Set(\n  list\n    .map((d) => String(d || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split('/')[0])\n    .filter((d) => d.includes('.') && !d.includes(' '))\n)].slice(0, 50);\n\nreturn [{ json: { domains: cleaned, domainCount: cleaned.length, isValid: cleaned.length > 0 } }];"
+      },
+      "id": "code-validate",
+      "name": "Validate & Deduplicate Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 290]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "valid-check",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-valid",
+      "name": "Has Valid Domains?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [680, 290]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"error\":\"Provide a non-empty JSON array under body.domains (e.g. {\\\"domains\\\":[\\\"cloudflare.com\\\"]}).\"}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "respond-400",
+      "name": "Respond 400 Invalid Input",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [680, 520]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--domain-stack-profiler.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"includeRdap\": true,\n  \"includeTls\": true\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "call-profiler",
+      "name": "Profile Domain Tech-Stack & DNS/SSL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [980, 290],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-results",
+              "leftValue": "={{ Array.isArray($json.results) && $json.results.length > 0 }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-has-results",
+      "name": "Has Enriched Results?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1210, 290]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ count: 0, enrichedDomains: [], errors: $json.errors || [] }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-empty",
+      "name": "Respond 200 Empty Results",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1210, 520]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "id": "split-profiles",
+      "name": "Split Domain Profiles",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [1440, 290]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "f1", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "f2", "name": "cms", "value": "={{ $json.cms || 'Unknown' }}", "type": "string" },
+            { "id": "f3", "name": "shopifyTheme", "value": "={{ $json.shopify?.themeName || '' }}", "type": "string" },
+            { "id": "f4", "name": "cdn", "value": "={{ $json.cdn || 'Unknown' }}", "type": "string" },
+            { "id": "f5", "name": "mailProvider", "value": "={{ $json.dns?.mailProvider || 'None' }}", "type": "string" },
+            { "id": "f6", "name": "dmarcPolicy", "value": "={{ $json.dns?.dmarc?.policy || 'missing' }}", "type": "string" },
+            { "id": "f7", "name": "emailSecurityScore", "value": "={{ $json.dns?.emailSecurityScore ?? 0 }}", "type": "number" },
+            { "id": "f8", "name": "httpSecurityScore", "value": "={{ $json.http?.securityHeaders?.score ?? 0 }}", "type": "number" },
+            { "id": "f9", "name": "sslDaysUntilExpiry", "value": "={{ $json.tls?.daysUntilExpiry ?? -1 }}", "type": "number" },
+            { "id": "f10", "name": "rdapExpiresDate", "value": "={{ $json.rdap?.expiresDate || '' }}", "type": "string" }
+          ]
+        }
+      },
+      "id": "format-summary",
+      "name": "Normalize Non-PII CRM Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1670, 290]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ssl-risk",
+              "leftValue": "={{ $json.sslDaysUntilExpiry }}",
+              "rightValue": 30,
+              "operator": { "type": "number", "operation": "lt" }
+            },
+            {
+              "id": "dmarc-missing",
+              "leftValue": "={{ $json.dmarcPolicy }}",
+              "rightValue": "missing",
+              "operator": { "type": "string", "operation": "equals" }
+            },
+            {
+              "id": "dmarc-none",
+              "leftValue": "={{ $json.dmarcPolicy }}",
+              "rightValue": "none",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "if-risk",
+      "name": "Flag Weak DMARC or Expiring SSL",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1940, 290]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r1", "name": "securityStatus", "value": "attention_required", "type": "string" }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "tag-risk",
+      "name": "Tag High-Risk Domain",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2180, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r2", "name": "securityStatus", "value": "healthy", "type": "string" }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "tag-healthy",
+      "name": "Tag Healthy Domain",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2180, 390]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "merge-results",
+      "name": "Merge Scored Domains",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [2420, 290]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "enrichedDomains",
+        "options": {}
+      },
+      "id": "aggregate-all",
+      "name": "Aggregate Enriched Domains",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [2640, 290]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ count: $json.enrichedDomains.length, enrichedDomains: $json.enrichedDomains }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-200",
+      "name": "Respond 200 Enriched JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2860, 290]
+    }
+  ],
+  "connections": {
+    "Incoming Domain Webhook": {
+      "main": [[{ "node": "Validate & Deduplicate Domains", "type": "main", "index": 0 }]]
+    },
+    "Validate & Deduplicate Domains": {
+      "main": [[{ "node": "Has Valid Domains?", "type": "main", "index": 0 }]]
+    },
+    "Has Valid Domains?": {
+      "main": [
+        [{ "node": "Profile Domain Tech-Stack & DNS/SSL", "type": "main", "index": 0 }],
+        [{ "node": "Respond 400 Invalid Input", "type": "main", "index": 0 }]
+      ]
+    },
+    "Profile Domain Tech-Stack & DNS/SSL": {
+      "main": [[{ "node": "Has Enriched Results?", "type": "main", "index": 0 }]]
+    },
+    "Has Enriched Results?": {
+      "main": [
+        [{ "node": "Split Domain Profiles", "type": "main", "index": 0 }],
+        [{ "node": "Respond 200 Empty Results", "type": "main", "index": 0 }]
+      ]
+    },
+    "Split Domain Profiles": {
+      "main": [[{ "node": "Normalize Non-PII CRM Record", "type": "main", "index": 0 }]]
+    },
+    "Normalize Non-PII CRM Record": {
+      "main": [[{ "node": "Flag Weak DMARC or Expiring SSL", "type": "main", "index": 0 }]]
+    },
+    "Flag Weak DMARC or Expiring SSL": {
+      "main": [
+        [{ "node": "Tag High-Risk Domain", "type": "main", "index": 0 }],
+        [{ "node": "Tag Healthy Domain", "type": "main", "index": 0 }]
+      ]
+    },
+    "Tag High-Risk Domain": {
+      "main": [[{ "node": "Merge Scored Domains", "type": "main", "index": 0 }]]
+    },
+    "Tag Healthy Domain": {
+      "main": [[{ "node": "Merge Scored Domains", "type": "main", "index": 1 }]]
+    },
+    "Merge Scored Domains": {
+      "main": [[{ "node": "Aggregate Enriched Domains", "type": "main", "index": 0 }]]
+    },
+    "Aggregate Enriched Domains": {
+      "main": [[{ "node": "Respond 200 Enriched JSON", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

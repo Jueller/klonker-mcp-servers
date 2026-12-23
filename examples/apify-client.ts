@@ -26,3 +26,20 @@ const govRun = await client.actor('klonker/gov-filings-gateway').call({
     limitPerSource: 5,
 });
 console.log('Gov Records:', await client.dataset(govRun.defaultDatasetId).listItems());
+
+// 4. Bulk Domain Availability & RDAP Checker
+const rdapRun = await client.actor('klonker/domain-availability-rdap').call({
+    baseNames: ['klonker-demo-brand'],
+    tlds: ['com', 'io', 'ai', 'de', 'dev'],
+    maxChecks: 10,
+});
+console.log('Availability:', await client.dataset(rdapRun.defaultDatasetId).listItems());
+
+// 5. Open Research Papers MCP
+const papersRun = await client.actor('klonker/open-research-papers-mcp').call({
+    query: 'retrieval augmented generation',
+    sources: ['openalex', 'crossref', 'arxiv', 'europe_pmc'],
+    yearFrom: 2023,
+    limitPerSource: 5,
+});
+console.log('Papers:', await client.dataset(papersRun.defaultDatasetId).listItems());

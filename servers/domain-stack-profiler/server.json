@@ -3,7 +3,7 @@
   "name": "io.github.Jueller/klonker-domain-stack-profiler",
   "title": "Klonker Domain Tech-Stack, DNS, DMARC & SSL Profiler",
   "description": "Detect CMS/Shopify themes, tech stack, DNS, SPF/DMARC, TLS expiry & Non-PII RDAP metadata.",
-  "version": "1.0.6",
+  "version": "1.0.10",
   "websiteUrl": "https://apify.com/klonker/domain-stack-profiler",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

@@ -3,7 +3,7 @@
   "name": "io.github.Jueller/klonker-open-research-papers-mcp",
   "title": "Klonker Open Research Papers MCP (OpenAlex, Crossref, arXiv & PubMed)",
   "description": "Unified Non-PII open scientific paper search across OpenAlex, Crossref, arXiv & Europe PMC.",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "websiteUrl": "https://apify.com/klonker/open-research-papers-mcp",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

@@ -26,3 +26,24 @@ gov_run = client.actor("klonker/gov-filings-gateway").call(
     }
 )
 print("Gov Records:", client.dataset(gov_run["defaultDatasetId"]).list_items().items)
+
+# 4. Bulk Domain Availability & RDAP Checker
+rdap_run = client.actor("klonker/domain-availability-rdap").call(
+    run_input={
+        "baseNames": ["klonker-demo-brand"],
+        "tlds": ["com", "io", "ai", "de", "dev"],
+        "maxChecks": 10,
+    }
+)
+print("Availability:", client.dataset(rdap_run["defaultDatasetId"]).list_items().items)
+
+# 5. Open Research Papers MCP
+papers_run = client.actor("klonker/open-research-papers-mcp").call(
+    run_input={
+        "query": "retrieval augmented generation",
+        "sources": ["openalex", "crossref", "arxiv", "europe_pmc"],
+        "yearFrom": 2023,
+        "limitPerSource": 5,
+    }
+)
+print("Papers:", client.dataset(papers_run["defaultDatasetId"]).list_items().items)

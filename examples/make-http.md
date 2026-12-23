@@ -42,3 +42,30 @@ Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, meth
   "limitPerSource": 5
 }
 ```
+
+## 4. Bulk Domain Availability & RDAP Checker
+
+- **URL:** `https://klonker--domain-availability-rdap.apify.actor/api/run`
+- **Body type:** Raw (`application/json`)
+
+```json
+{
+  "baseNames": ["klonker-demo-brand"],
+  "tlds": ["com", "io", "ai", "de", "dev"],
+  "maxChecks": 10
+}
+```
+
+## 5. Open Research Papers MCP
+
+- **URL:** `https://klonker--open-research-papers-mcp.apify.actor/api/run`
+- **Body type:** Raw (`application/json`)
+
+```json
+{
+  "query": "retrieval augmented generation",
+  "sources": ["openalex", "crossref", "arxiv", "europe_pmc"],
+  "yearFrom": 2023,
+  "limitPerSource": 5
+}
+```

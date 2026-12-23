@@ -3,7 +3,7 @@
   "name": "io.github.Jueller/klonker-domain-availability-rdap",
   "title": "Klonker Bulk Domain Availability & Non-PII RDAP/DNS Checker",
   "description": "Bulk domain availability & Non-PII RDAP/DNS expiry checker with brand baseName x TLD expansion.",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "websiteUrl": "https://apify.com/klonker/domain-availability-rdap",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

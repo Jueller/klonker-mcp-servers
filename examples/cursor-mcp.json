@@ -17,6 +17,18 @@
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
       }
+    },
+    "klonker-domain-availability-rdap": {
+      "url": "https://klonker--domain-availability-rdap.apify.actor/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
+    },
+    "klonker-open-research-papers-mcp": {
+      "url": "https://klonker--open-research-papers-mcp.apify.actor/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
     }
   }
 }

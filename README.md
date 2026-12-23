@@ -76,8 +76,9 @@ Add to your `claude_desktop_config.json`, `.mcp.json`, or `.cursor/mcp.json`:
 
 ## Ready-to-Import n8n Workflow Templates (n8n Cloud & Self-Hosted)
 
-Zero `$env` variables — all 5 templates use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, 60-second Standby timeouts, and clean error guards:
+Zero `$env` variables — all 6 templates use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, 60-second Standby timeouts, and graceful error handling:
 
+- **Flagship Multi-Actor Pipeline:** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification, Tech-Stack/DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest (combines Actors #1 & #2)
 1. [templates/n8n/ai-readiness-auditor-workflow.json](templates/n8n/ai-readiness-auditor-workflow.json) — Weekly AI-Readiness, `llms.txt` & Broken-Link SEO Monitor with Severity Routing
 2. [templates/n8n/domain-stack-profiler-workflow.json](templates/n8n/domain-stack-profiler-workflow.json) — Real-Time B2B Domain Tech-Stack, Shopify-Theme, DMARC & SSL Risk Enricher Webhook
 3. [templates/n8n/gov-filings-gateway-workflow.json](templates/n8n/gov-filings-gateway-workflow.json) — Daily EU TED v3, SEC EDGAR & USASpending Procurement & Filings Digest

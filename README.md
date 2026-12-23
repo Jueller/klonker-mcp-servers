@@ -6,7 +6,7 @@
 
 Official public manifests (`server.json`), client connection guides, n8n workflow templates, and brand assets for **Klonker Data Tools** hosted **256 MB RAM Apify Standby MCP** servers.
 
-All servers are engineered for **sub-second latency**, **100% Non-PII / GDPR-clean outputs**, strict **`robots.txt` (§ 44b UrhG)** compliance, **zero Google scraping**, and **Pay-Per-Event ($0 on error)** pricing.
+All servers are engineered for **sub-second latency**, **100% Non-PII / GDPR-clean outputs**, strict **`robots.txt` (§ 44b UrhG)** compliance, **public & official open-data endpoints only**, and **Pay-Per-Event ($0 on error)** pricing.
 
 ---
 
@@ -99,5 +99,5 @@ Schema version `2025-12-11` (`remotes[].type: "streamable-http"`):
 
 - **100% Non-PII (GDPR / DSGVO Hygiene):** Zero personal emails, phone numbers, registrant vCards, or officer contact data ever leave any server.
 - **RFC 9309 `robots.txt` (§ 44b UrhG):** Strict origin-level `robots.txt` enforcement.
-- **Google-ToS & SSRF Safe:** Zero Google properties scraped; private/RFC1918/metadata IPs blocked on every hop.
+- **Public Endpoints & SSRF Safe:** Queries public and official open-data endpoints only; private/RFC1918/metadata IPs blocked on every hop.
 - **Zero-Waste Pay-Per-Event:** `$0` charged on unreachable targets, empty datasets, or validation errors.

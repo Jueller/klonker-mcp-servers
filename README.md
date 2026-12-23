@@ -74,6 +74,12 @@ Add to your `claude_desktop_config.json`, `.mcp.json`, or `.cursor/mcp.json`:
 
 ---
 
+## Open Data Studies
+
+- **[50 Top Global & European DTC E-Commerce Brands Audit (Dec 23, 2026)](studies/2026-12-dtc-ecommerce-50-audit/README.md)** — Raw-HTTP AI-Readiness, Shopify auto-generated vs. custom `/llms.txt`, DMARC/SPF, TLS & broken sitemap URLs audited in 55.8s without a browser ([CSV dataset](studies/2026-12-dtc-ecommerce-50-audit/ecommerce-50-audit-2026-12.csv)).
+
+---
+
 ## Ready-to-Import n8n Workflow Templates (n8n Cloud & Self-Hosted)
 
 Zero `$env` variables — all 6 templates use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, 60-second Standby timeouts, and graceful error handling:

@@ -93,7 +93,7 @@
           "assignments": [
             { "id": "m1", "name": "domains", "value": "={{ ['example.com'] }}", "type": "array" },
             { "id": "m2", "name": "baseNames", "value": "={{ ['klonker-launch-demo'] }}", "type": "array" },
-            { "id": "m3", "name": "tlds", "value": "={{ ['com', 'io', 'ai', 'de', 'eu', 'dev'] }}", "type": "array" },
+            { "id": "m3", "name": "tlds", "value": "={{ ['com', 'io', 'ai', 'de', 'co', 'dev'] }}", "type": "array" },
             { "id": "m4", "name": "expiringSoonDays", "value": 60, "type": "number" },
             { "id": "m5", "name": "maxChecks", "value": 25, "type": "number" }
           ]
@@ -108,7 +108,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const raw = $input.first().json.body ?? $input.first().json ?? {};\nconst explicit = Array.isArray(raw.domains) ? raw.domains : [];\nconst baseNames = Array.isArray(raw.baseNames) ? raw.baseNames : [];\nconst rawTlds = Array.isArray(raw.tlds) && raw.tlds.length > 0 ? raw.tlds : ['com', 'io', 'ai', 'de', 'eu', 'dev'];\nconst maxChecks = Math.min(Math.max(Number(raw.maxChecks) || 100, 1), 100);\nconst expiringSoonDays = Math.min(Math.max(Number(raw.expiringSoonDays) || 60, 1), 365);\n\nconst seen = new Set();\nconst expanded = [];\nconst pushDomain = (val) => {\n  const clean = String(val || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split('/')[0].replace(/^\\.+|\\.+$/g, '');\n  if (!clean || !clean.includes('.') || clean.includes(' ') || seen.has(clean)) return;\n  seen.add(clean);\n  expanded.push(clean);\n};\n\nfor (const d of explicit) pushDomain(d);\n\nconst tlds = rawTlds\n  .map((t) => String(t || '').trim().toLowerCase().replace(/^\\.+|\\.+$/g, ''))\n  .filter(Boolean);\n\nfor (const base of baseNames) {\n  const cleanBase = String(base || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split('/')[0].replace(/^\\.+|\\.+$/g, '');\n  if (!cleanBase || cleanBase.includes(' ')) continue;\n  for (const tld of tlds) pushDomain(`${cleanBase}.${tld}`);\n}\n\nconst domains = expanded.slice(0, maxChecks);\nreturn [{ json: { domains, domainCount: domains.length, expiringSoonDays, isValid: domains.length > 0 } }];"
+        "jsCode": "const raw = $input.first().json.body ?? $input.first().json ?? {};\nconst explicit = Array.isArray(raw.domains) ? raw.domains : [];\nconst baseNames = Array.isArray(raw.baseNames) ? raw.baseNames : [];\nconst rawTlds = Array.isArray(raw.tlds) && raw.tlds.length > 0 ? raw.tlds : ['com', 'io', 'ai', 'de', 'co', 'dev'];\nconst maxChecks = Math.min(Math.max(Number(raw.maxChecks) || 100, 1), 100);\nconst expiringSoonDays = Math.min(Math.max(Number(raw.expiringSoonDays) || 60, 1), 365);\n\nconst seen = new Set();\nconst expanded = [];\nconst pushDomain = (val) => {\n  const clean = String(val || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split(/[/?#]/)[0].replace(/:\\d+$/, '').replace(/^www\\./, '').replace(/^\\.+|\\.+$/g, '');\n  if (!clean || !clean.includes('.') || clean.includes(' ') || seen.has(clean)) return;\n  seen.add(clean);\n  expanded.push(clean);\n};\n\nfor (const d of explicit) pushDomain(d);\n\nconst tlds = rawTlds\n  .map((t) => String(t || '').trim().toLowerCase().replace(/^\\.+|\\.+$/g, ''))\n  .filter(Boolean);\n\nfor (const base of baseNames) {\n  let cleanBase = String(base || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split(/[/?#]/)[0].replace(/:\\d+$/, '').replace(/^www\\./, '').replace(/^\\.+|\\.+$/g, '');\n  if (cleanBase.includes('.')) cleanBase = cleanBase.split('.')[0];\n  if (!cleanBase || cleanBase.includes(' ')) continue;\n  for (const tld of tlds) pushDomain(`${cleanBase}.${tld}`);\n}\n\nconst domains = expanded.slice(0, maxChecks);\nreturn [{ json: { domains, domainCount: domains.length, expiringSoonDays, isValid: domains.length > 0 } }];"
       },
       "id": "code-validate-expand",
       "name": "Validate & Expand Names/TLDs",
@@ -251,7 +251,7 @@
             { "id": "f4", "name": "availability", "value": "={{ $json.availability }}", "type": "string" },
             { "id": "f5", "name": "confidence", "value": "={{ $json.confidence }}", "type": "string" },
             { "id": "f6", "name": "isExpiringSoon", "value": "={{ Boolean($json.isExpiringSoon) }}", "type": "boolean" },
-            { "id": "f7", "name": "daysUntilExpiry", "value": "={{ $json.daysUntilExpiry ?? -1 }}", "type": "number" },
+            { "id": "f7", "name": "daysUntilExpiry", "value": "={{ $json.daysUntilExpiry ?? null }}", "type": "number" },
             { "id": "f8", "name": "registrar", "value": "={{ $json.rdap?.registrar || '' }}", "type": "string" },
             { "id": "f9", "name": "expiresDate", "value": "={{ $json.rdap?.expiresDate || '' }}", "type": "string" },
             { "id": "f10", "name": "dnssecSigned", "value": "={{ $json.rdap?.dnssecSigned ?? false }}", "type": "boolean" },

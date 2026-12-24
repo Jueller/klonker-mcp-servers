@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+/**
+ * Klonker Data Tools — Zero-Dependency CLI Wrapper (Node.js 18+)
+ *
+ * Calls the 5 hosted Apify Standby /api/run endpoints directly over HTTP without
+ * loading any MCP tool schemas into your LLM prompt context (ideal for Claude Code,
+ * Codex, terminal scripts, and CI pipelines).
+ *
+ * Setup:
+ *   export APIFY_TOKEN="apify_api_..."        # macOS / Linux
+ *   $env:APIFY_TOKEN="apify_api_..."          # Windows PowerShell
+ *   Get a free token ($5/month free credits): https://console.apify.com/settings/integrations
+ *
+ * Examples:
+ *   node examples/klonker-cli.mjs audit docs.apify.com --sample 0
+ *   node examples/klonker-cli.mjs stack casper.com allbirds.com
+ *   node examples/klonker-cli.mjs gov "cloud security" --countries DEU --tickers AAPL --limit 3
+ *   node examples/klonker-cli.mjs rdap klonker-demo --tlds com,io,ai,de,dev
+ *   node examples/klonker-cli.mjs papers "retrieval augmented generation" --year-from 2024 --oa
+ *   node examples/klonker-cli.mjs audit docs.apify.com --dry-run
+ */
+
+const ENDPOINTS = {
+  audit: {
+    url: 'https://klonker--ai-readiness-auditor.apify.actor/api/run',
+    maxBatch: 50,
+    desc: 'AI-Readiness & Technical SEO Auditor (robots.txt, llms.txt, sitemaps, canonicals)',
+  },
+  stack: {
+    url: 'https://klonker--domain-stack-profiler.apify.actor/api/run',
+    maxBatch: 100,
+    desc: 'Domain Tech-Stack, Ad Pixels, DNS-TXT SaaS, SPF/DMARC, TLS & RDAP Profiler',
+  },
+  gov: {
+    url: 'https://klonker--gov-filings-gateway.apify.actor/api/run',
+    maxBatch: null,
+    desc: 'EU TED v3, SEC EDGAR & USASpending Gov Gateway (+ optional BYOK SAM.gov)',
+  },
+  rdap: {
+    url: 'https://klonker--domain-availability-rdap.apify.actor/api/run',
+    maxBatch: null,
+    desc: 'Bulk Domain Availability & RDAP/DNS Checker (~1,205 TLDs)',
+  },
+  papers: {
+    url: 'https://klonker--open-research-papers-mcp.apify.actor/api/run',
+    maxBatch: null,
+    desc: 'Open Research Papers MCP (OpenAlex, Crossref, arXiv & Europe PMC / PubMed)',
+  },
+};
+
+function printHelp() {
+  console.log(`Klonker Data Tools — Zero-Dependency CLI (Node 18+)
+
+Usage:
+  node klonker-cli.mjs <command> [args...] [options]
+
+Commands:
+  audit  <domain...>   ${ENDPOINTS.audit.desc}
+                       Options: --sample <0-50> (default 5), --child-sitemaps <1-20>
+  stack  <domain...>   ${ENDPOINTS.stack.desc}
+                       Options: --no-rdap, --no-tls
+  gov    [keyword]     ${ENDPOINTS.gov.desc}
+                       Options: --sources <csv>, --countries <ISO3 csv>, --tickers <csv>, --limit <n>
+  rdap   <name...>     ${ENDPOINTS.rdap.desc}
+                       Options: --tlds <csv> (default com,io,ai,de,co,dev), --domains <csv>, --max <n>
+  papers <query>       ${ENDPOINTS.papers.desc}
+                       Options: --sources <csv>, --year-from <YYYY>, --limit <n>, --oa
+
+Global Options:
+  --json '<payload>'   Send a raw JSON body directly to the selected command endpoint
+  --timeout <ms>       HTTP timeout in ms (default 120000)
+  --compact            Output single-line JSON (useful for piping into jq)
+  --dry-run            Print the request URL(s) and JSON payload(s) without calling Apify
+  -h, --help           Show this help message
+
+Notes:
+  - Large domain lists passed to 'audit' (>50) or 'stack' (>100) are chunked automatically.
+  - Set APIFY_TOKEN in your environment ($5/mo free credits, $0 charged on errors).`);
+}
+
+function parseArgs(argv) {
+  const positionals = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '-h' || arg === '--help') {
+      flags.help = true;
+    } else if (arg === '--no-rdap' || arg === '--no-tls' || arg === '--oa' || arg === '--compact' || arg === '--dry-run') {
+      flags[arg.slice(2)] = true;
+    } else if (arg.startsWith('--')) {
+      const key = arg.slice(2);
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) {
+        throw new Error(`Missing value for option --${key}`);
+      }
+      flags[key] = next;
+      i += 1;
+    } else {
+      positionals.push(arg);
+    }
+  }
+  return { positionals, flags };
+}
+
+function parseCsv(value) {
+  return String(value || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function parseIntFlag(value, name, min, max) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`--${name} must be an integer between ${min} and ${max}`);
+  }
+  return n;
+}
+
+function chunkArray(items, size) {
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function buildPayloads(cmd, positionals, flags) {
+  if (flags.json !== undefined) {
+    let parsed;
+    try {
+      parsed = JSON.parse(flags.json);
+    } catch (err) {
+      throw new Error(`Invalid JSON passed to --json: ${err.message}`);
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('--json payload must be a JSON object');
+    }
+    return [parsed];
+  }
+
+  if (cmd === 'audit') {
+    if (positionals.length === 0) throw new Error('Usage: klonker-cli.mjs audit <domain...> [--sample 5]');
+    const sample = flags.sample !== undefined ? parseIntFlag(flags.sample, 'sample', 0, 50) : 5;
+    const childSitemaps = flags['child-sitemaps'] !== undefined
+      ? parseIntFlag(flags['child-sitemaps'], 'child-sitemaps', 1, 20)
+      : 5;
+    return chunkArray(positionals, ENDPOINTS.audit.maxBatch).map((domains) => ({
+      domains,
+      maxSitemapUrlsToSample: sample,
+      maxChildSitemaps: childSitemaps,
+    }));
+  }
+
+  if (cmd === 'stack') {
+    if (positionals.length === 0) throw new Error('Usage: klonker-cli.mjs stack <domain...> [--no-rdap] [--no-tls]');
+    return chunkArray(positionals, ENDPOINTS.stack.maxBatch).map((domains) => ({
+      domains,
+      includeRdap: !flags['no-rdap'],
+      includeTls: !flags['no-tls'],
+    }));
+  }
+
+  if (cmd === 'gov') {
+    const payload = {
+      sources: flags.sources ? parseCsv(flags.sources) : ['eu_ted', 'sec_edgar', 'usaspending'],
+      limitPerSource: flags.limit !== undefined ? parseIntFlag(flags.limit, 'limit', 1, 50) : 3,
+    };
+    if (positionals.length > 0) payload.keyword = positionals.join(' ');
+    if (flags.countries) payload.buyerCountries = parseCsv(flags.countries);
+    if (flags.tickers) payload.secCiksOrTickers = parseCsv(flags.tickers);
+    if (!payload.keyword && !payload.secCiksOrTickers && !payload.buyerCountries) {
+      throw new Error('Provide a keyword, --countries, or --tickers (e.g. klonker-cli.mjs gov "cloud" --countries DEU)');
+    }
+    return [payload];
+  }
+
+  if (cmd === 'rdap') {
+    const payload = {};
+    if (flags.domains) {
+      payload.domains = parseCsv(flags.domains);
+    } else {
+      if (positionals.length === 0) {
+        throw new Error('Usage: klonker-cli.mjs rdap <baseName...> [--tlds com,io,ai,de,co,dev] or --domains a.com,b.io');
+      }
+      payload.baseNames = positionals;
+      payload.tlds = flags.tlds ? parseCsv(flags.tlds) : ['com', 'io', 'ai', 'de', 'co', 'dev'];
+    }
+    if (flags.max !== undefined) payload.maxChecks = parseIntFlag(flags.max, 'max', 1, 100);
+    return [payload];
+  }
+
+  if (cmd === 'papers') {
+    if (positionals.length === 0) throw new Error('Usage: klonker-cli.mjs papers <query> [--year-from 2024] [--oa]');
+    const payload = {
+      query: positionals.join(' '),
+      sources: flags.sources ? parseCsv(flags.sources) : ['openalex', 'crossref', 'arxiv', 'europe_pmc'],
+      limitPerSource: flags.limit !== undefined ? parseIntFlag(flags.limit, 'limit', 1, 50) : 5,
+    };
+    if (flags['year-from'] !== undefined) {
+      payload.yearFrom = parseIntFlag(flags['year-from'], 'year-from', 1900, 2100);
+    }
+    if (flags.oa) payload.openAccessOnly = true;
+    return [payload];
+  }
+
+  throw new Error(`Unknown command "${cmd}". Run with --help to see available commands.`);
+}
+
+async function callEndpoint(url, payload, token, timeoutMs) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await res.text();
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = { rawBody: text.slice(0, 500) };
+  }
+  if (!res.ok) {
+    const detail = parsed?.error?.message || parsed?.error || parsed?.message || res.statusText;
+    throw new Error(`HTTP ${res.status} from ${url}: ${detail}`);
+  }
+  return parsed;
+}
+
+async function main() {
+  const { positionals, flags } = parseArgs(process.argv.slice(2));
+  if (flags.help || positionals.length === 0) {
+    printHelp();
+    process.exit(0);
+  }
+
+  const [cmd, ...rest] = positionals;
+  const endpoint = ENDPOINTS[cmd];
+  if (!endpoint) {
+    throw new Error(`Unknown command "${cmd}". Valid commands: ${Object.keys(ENDPOINTS).join(', ')}`);
+  }
+
+  const timeoutMs = flags.timeout !== undefined ? parseIntFlag(flags.timeout, 'timeout', 5000, 300000) : 120000;
+  const payloads = buildPayloads(cmd, rest, flags);
+  const indent = flags.compact ? 0 : 2;
+
+  if (flags['dry-run']) {
+    console.log(JSON.stringify({ dryRun: true, url: endpoint.url, batchCount: payloads.length, payloads }, null, indent));
+    return;
+  }
+
+  const token = (process.env.APIFY_TOKEN || '').trim();
+  if (!token) {
+    throw new Error('Missing APIFY_TOKEN env var. Get a free token ($5/mo credits) at https://console.apify.com/settings/integrations');
+  }
+
+  if (payloads.length === 1) {
+    const data = await callEndpoint(endpoint.url, payloads[0], token, timeoutMs);
+    console.log(JSON.stringify(data, null, indent));
+    return;
+  }
+
+  // Merge multi-batch responses cleanly when >50 (audit) or >100 (stack) domains are passed
+  const mergedResults = [];
+  const mergedErrors = [];
+  for (let i = 0; i < payloads.length; i += 1) {
+    const data = await callEndpoint(endpoint.url, payloads[i], token, timeoutMs);
+    if (Array.isArray(data.results)) mergedResults.push(...data.results);
+    if (Array.isArray(data.errors)) mergedErrors.push(...data.errors);
+  }
+  console.log(JSON.stringify({
+    batchCount: payloads.length,
+    totalResults: mergedResults.length,
+    results: mergedResults,
+    errors: mergedErrors,
+  }, null, indent));
+}
+
+main().catch((err) => {
+  console.error(`Error: ${err.message}`);
+  process.exit(1);
+});

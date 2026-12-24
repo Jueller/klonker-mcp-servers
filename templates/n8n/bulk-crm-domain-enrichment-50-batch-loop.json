@@ -1,0 +1,589 @@
+{
+  "name": "Bulk CRM Domain Enrichment & AI-Readiness (50-Domain Batch Loop for 2,000+ Leads)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### Bulk CRM Enrichment (50-Domain Auto-Chunking Loop)\nDesigned for agencies and RevOps teams enriching **500 to 10,000+ CRM domains** from Google Sheets, HubSpot, Pipedrive, Airtable, Postgres, or CSV without hitting single-request limits or losing progress mid-run.\n\n- **Why 50 per batch?** `klonker/ai-readiness-auditor` accepts up to **50 domains per API call** (`klonker/domain-stack-profiler` up to 100) to keep 256 MB Standby responses fast and timeout-free. That is a **per-call batch size**, not a customer cap.\n- **Accepts both input shapes:** Connect a CRM/Sheets/CSV node returning 1 row per lead (`domain`, `website`, or `url` column) **or** pass a `domains` array in the Config node.\n- **Incremental CRM writes:** Attach your Google Sheets / HubSpot / Airtable upsert node right after **Prepare CRM Upsert Row** inside the loop so every completed 50-domain batch is saved immediately.\n- **Zero `$env` variables:** Uses native n8n **Bearer Auth (`httpBearerAuth`)** credentials on both Apify HTTP nodes.\n\n### Cost & Spend Protection\n- Default `maxSitemapUrlsToSample: 0` optimizes bulk CRM runs (~`$0.011`/domain Free tier -> ~`$0.0063`/domain Gold+ across both Actors; **2,000 domains ~ `$12.60` Gold+ or `$22` Free**, `$0` charged on unreachable hosts). Set `maxSitemapUrlsToSample: 5` if you also want broken-link sampling.\n- Set a monthly spending cap in `Apify Console -> Billing -> Limits` before running multi-thousand-row jobs (or call Apify's Run-Sync API with `?maxTotalChargeUsd=...`).",
+        "height": 680,
+        "width": 520,
+        "color": 3
+      },
+      "id": "sticky-bulk-overview",
+      "name": "Bulk Pipeline Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger, Config & Auto-Chunking (50/Batch)\nReplace **Sample CRM Input & Settings** with your Google Sheets, HubSpot, Airtable, or CSV node (rows with `domain`, `website`, or `url` fields are detected automatically), or keep it for testing.",
+        "height": 420,
+        "width": 940,
+        "color": 7
+      },
+      "id": "sticky-bulk-stage1",
+      "name": "Stage 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. 50-Domain Batch Loop & Incremental CRM Upsert\nProcesses one chunk of up to 50 domains at a time sequentially (preventing n8n Merge-in-loop deadlocks and API burst timeouts). Attach your CRM/Sheets Upsert node after **Prepare CRM Upsert Row** before **Batch Cooldown (1s)**.",
+        "height": 480,
+        "width": 1340,
+        "color": 7
+      },
+      "id": "sticky-bulk-stage2",
+      "name": "Stage 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Final Bulk Run Summary (Runs Once All Batches Finish)\nFires from the `done` output of **Loop Over 50-Domain Batches** after every batch has completed and optionally posts one concise Slack/Discord rollup.",
+        "height": 300,
+        "width": 940,
+        "color": 7
+      },
+      "id": "sticky-bulk-stage3",
+      "name": "Stage 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        -220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "bulk-trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        130,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bulk-cfg-domains",
+              "name": "domains",
+              "value": "={{ ['cloudflare.com', 'docs.apify.com', 'casper.com', 'allbirds.com', 'example.com'] }}",
+              "type": "array"
+            },
+            {
+              "id": "bulk-cfg-batch-size",
+              "name": "batchSize",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "bulk-cfg-sample",
+              "name": "maxSitemapUrlsToSample",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "bulk-cfg-hot",
+              "name": "hotScoreThreshold",
+              "value": 55,
+              "type": "number"
+            },
+            {
+              "id": "bulk-cfg-ssl",
+              "name": "sslWarningDays",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "bulk-cfg-webhook",
+              "name": "digestWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/BULK_SUMMARY_WEBHOOK",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "bulk-set-config",
+      "name": "Sample CRM Input & Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all().map((i) => i.json || {});\nconst first = items[0] || {};\n\nconst toNum = (val, fallback) => {\n  if (val === null || val === undefined || typeof val === 'boolean') return fallback;\n  if (typeof val === 'string' && val.trim() === '') return fallback;\n  const n = Number(val);\n  return Number.isFinite(n) ? n : fallback;\n};\n\n// Collect domains from either a domains[] array or individual CRM/Sheets/CSV rows\nconst rawEntries = [];\nfor (const item of items) {\n  if (Array.isArray(item.domains)) {\n    rawEntries.push(...item.domains);\n  } else {\n    const candidate = item.domain ?? item.website ?? item.url ?? item.Domain ?? item.Website ?? item.URL;\n    if (candidate !== undefined && candidate !== null) rawEntries.push(candidate);\n  }\n}\n\nconst seen = new Set();\nconst valid = [];\nconst invalid = [];\n\nfor (const entry of rawEntries) {\n  const rawStr = String(entry ?? '').trim();\n  if (!rawStr) continue;\n  if (/\\s/.test(rawStr)) {\n    invalid.push(rawStr);\n    continue;\n  }\n  const hasHttpScheme = /^https?:\\/\\//i.test(rawStr);\n  const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(rawStr);\n  const isBareHostPort = /^[^:/?#\\\\]+:\\d{1,5}(?:[/?#]|$)/.test(rawStr);\n  if ((hasExplicitScheme && !hasHttpScheme && !isBareHostPort) || /^https?:\\/\\/\\//i.test(rawStr)) {\n    invalid.push(rawStr);\n    continue;\n  }\n  if (!hasHttpScheme && rawStr.split(/[/?#\\\\]/)[0].includes('@')) {\n    invalid.push(rawStr);\n    continue;\n  }\n\n  let cleaned = '';\n  if (typeof URL === 'function') {\n    try {\n      cleaned = new URL(hasHttpScheme ? rawStr : `https://${rawStr}`).hostname.toLowerCase().replace(/\\.$/, '');\n    } catch {\n      invalid.push(rawStr);\n      continue;\n    }\n  } else {\n    cleaned = rawStr\n      .replace(/^https?:\\/\\//i, '')\n      .split(/[/?#\\\\]/)[0]\n      .replace(/^.*@/, '')\n      .replace(/:\\d+$/, '')\n      .toLowerCase()\n      .replace(/\\.$/, '');\n  }\n\n  const labels = cleaned.split('.');\n  const validLabels =\n    labels.length >= 2 &&\n    labels.every((l) => l.length >= 1 && l.length <= 63 && !l.startsWith('-') && !l.endsWith('-') && /^[a-z0-9-]+$/i.test(l));\n\n  if (!cleaned || cleaned.length > 253 || !validLabels) {\n    invalid.push(rawStr);\n    continue;\n  }\n  if (seen.has(cleaned)) continue;\n  seen.add(cleaned);\n  valid.push(cleaned);\n}\n\n// Actor #1 (ai-readiness-auditor) accepts max 50 domains per API call\nconst batchSize = Math.max(1, Math.min(50, Math.trunc(toNum(first.batchSize, 50))));\nconst maxSitemapUrlsToSample = Math.max(0, Math.min(25, Math.trunc(toNum(first.maxSitemapUrlsToSample, 0))));\nconst hotScoreThreshold = Math.max(0, Math.min(100, toNum(first.hotScoreThreshold, 55)));\nconst sslWarningDays = Math.max(0, toNum(first.sslWarningDays, 30));\nconst digestWebhookUrl = String(first.digestWebhookUrl || '').trim();\n\nif (valid.length === 0) {\n  return [\n    {\n      json: {\n        hasBatches: false,\n        batchIndex: 0,\n        totalBatches: 0,\n        totalValidDomains: 0,\n        invalidCount: invalid.length,\n        invalidSample: invalid.slice(0, 20),\n        domains: [],\n        maxSitemapUrlsToSample,\n        hotScoreThreshold,\n        sslWarningDays,\n        digestWebhookUrl,\n      },\n    },\n  ];\n}\n\nconst chunks = [];\nfor (let i = 0; i < valid.length; i += batchSize) {\n  chunks.push(valid.slice(i, i + batchSize));\n}\n\nreturn chunks.map((domains, idx) => ({\n  json: {\n    hasBatches: true,\n    batchIndex: idx + 1,\n    totalBatches: chunks.length,\n    batchSize: domains.length,\n    totalValidDomains: valid.length,\n    invalidCount: invalid.length,\n    domains,\n    maxSitemapUrlsToSample,\n    hotScoreThreshold,\n    sslWarningDays,\n    digestWebhookUrl,\n  },\n}));"
+      },
+      "id": "bulk-code-chunk",
+      "name": "Validate, Deduplicate & Chunk Into 50-Domain Batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bulk-cond-has-batches",
+              "leftValue": "={{ $json.hasBatches }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "bulk-if-has-batches",
+      "name": "Has Valid Batches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        840,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bulk-err-status",
+              "name": "status",
+              "value": "skipped_invalid_input",
+              "type": "string"
+            },
+            {
+              "id": "bulk-err-msg",
+              "name": "message",
+              "value": "No valid public domains found in input. Zero Apify credits spent.",
+              "type": "string"
+            },
+            {
+              "id": "bulk-err-sample",
+              "name": "invalidSample",
+              "value": "={{ $json.invalidSample }}",
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "id": "bulk-stop-invalid",
+      "name": "Stop Safely (No Credits Spent)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        840,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {
+          "reset": false
+        }
+      },
+      "id": "bulk-loop-batches",
+      "name": "Loop Over 50-Domain Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--domain-stack-profiler.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"includeRdap\": true,\n  \"includeTls\": true\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "bulk-http-stack",
+      "name": "Enrich Tech-Stack, DMARC, SSL & RDAP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        320
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--ai-readiness-auditor.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($('Loop Over 50-Domain Batches').first().json.domains) }},\n  \"maxSitemapUrlsToSample\": {{ $('Loop Over 50-Domain Batches').first().json.maxSitemapUrlsToSample }},\n  \"maxChildSitemaps\": 3\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "bulk-http-audit",
+      "name": "Audit AI-Readiness, llms.txt & SEO",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1620,
+        320
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const batch = $('Loop Over 50-Domain Batches').first().json;\nconst stackPayload = $('Enrich Tech-Stack, DMARC, SSL & RDAP').first()?.json || {};\nconst auditPayload = $input.first()?.json || {};\n\nconst stackByDomain = new Map();\nconst auditByDomain = new Map();\nconst errorsByDomain = new Map();\nlet upstreamApiErrorDetected = false;\n\nconst addError = (domain, msg) => {\n  const key = String(domain || 'unknown').toLowerCase();\n  const arr = errorsByDomain.get(key) || [];\n  const text = String(msg);\n  if (!arr.includes(text)) arr.push(text);\n  errorsByDomain.set(key, arr);\n};\n\nconst ingestPayload = (p, targetMap, label) => {\n  if (!Array.isArray(p.results)) {\n    upstreamApiErrorDetected = true;\n    const errMsg = p.error\n      ? (typeof p.error === 'string'\n        ? p.error\n        : (p.error.message || p.error.description || p.error.error?.message || `${label} API error`))\n      : `Unexpected ${label} API response (missing results array)`;\n    for (const d of batch.domains) addError(d, errMsg);\n    return;\n  }\n  const errors = Array.isArray(p.errors) ? p.errors : [];\n  for (const e of errors) {\n    const errText = e.error || e.message || e.code || 'lookup_failed';\n    if (e.domain || e.target) {\n      addError(e.domain || e.target, errText);\n    } else {\n      for (const d of batch.domains) addError(d, errText);\n    }\n  }\n  for (const r of p.results) {\n    const key = String(r.domain || '').toLowerCase();\n    if (key) targetMap.set(key, r);\n  }\n};\n\ningestPayload(stackPayload, stackByDomain, 'domain-stack-profiler');\ningestPayload(auditPayload, auditByDomain, 'ai-readiness-auditor');\n\nconst commercialStacks = ['shopify', 'woocommerce', 'shopware', 'webflow', 'magento', 'hubspot', 'salesforce', 'bigcommerce', 'squarespace', 'wix', 'klaviyo', 'stripe', 'adyen'];\nconst adPixelKeywords = ['meta pixel', 'facebook pixel', 'google ads', 'tiktok', 'linkedin insight', 'pinterest', 'snap', 'microsoft ads', 'reddit', 'criteo', 'x pixel'];\nconst numOrNull = (val) => (typeof val === 'number' && Number.isFinite(val) ? val : null);\nconst out = [];\n\nfor (const domain of batch.domains) {\n  const stack = stackByDomain.get(domain) || null;\n  const audit = auditByDomain.get(domain) || null;\n  const errs = errorsByDomain.get(domain) || [];\n\n  const stackReachable = Boolean(\n    stack && (\n      stack.http?.reachable === true ||\n      (stack.http?.status ?? 0) > 0 ||\n      (stack.dns?.aRecords?.length ?? 0) > 0 ||\n      (stack.dns?.aaaaRecords?.length ?? 0) > 0 ||\n      (stack.dns?.nsRecords?.length ?? 0) > 0 ||\n      (stack.dns?.verifiedServices?.length ?? 0) > 0 ||\n      stack.rdap?.available === true\n    )\n  );\n  const auditReachable = Boolean(\n    audit && (\n      (audit.homepage?.status ?? 0) > 0 ||\n      (audit.robots?.status ?? 0) > 0 ||\n      (audit.llmsTxt?.status ?? 0) > 0\n    )\n  );\n\n  if (!stackReachable && !auditReachable) {\n    out.push({\n      json: {\n        domain,\n        batchIndex: batch.batchIndex,\n        totalBatches: batch.totalBatches,\n        route: 'failed',\n        failureType: upstreamApiErrorDetected ? 'api_error' : 'unreachable_zero_cost',\n        opportunityScore: null,\n        cms: 'Unknown',\n        shopifyTheme: '',\n        cdn: 'Unknown',\n        technologies: '',\n        adPixels: '',\n        verifiedSaaSServices: '',\n        mailProvider: 'Unknown',\n        spfPolicy: 'unknown',\n        dmarcPolicy: 'unknown',\n        emailSecurityScore: null,\n        httpSecurityScore: null,\n        sslDaysUntilExpiry: null,\n        rdapExpiresDate: '',\n        aiReadinessScore: null,\n        llmsTxtExists: null,\n        llmsTxtIsPlatformDefault: null,\n        brokenUrlCount: null,\n        salesTalkingPointsText: '',\n        errorsText: (errs.length > 0 ? errs : ['Target unreachable or blocked by policy ($0 billed)']).join('; '),\n        auditedAt: new Date().toISOString(),\n      },\n    });\n    continue;\n  }\n\n  const cms = stack?.cms || 'Unknown';\n  const shopifyTheme = stack?.shopify?.themeName || '';\n  const cdn = stack?.cdn || 'Unknown';\n  const mailProvider = stackReachable ? (stack?.dns?.mailProvider || 'None') : 'Unknown';\n  const spfPolicy = stackReachable ? (stack?.dns?.spf?.policy || 'missing') : 'unknown';\n  const dmarcPolicy = stackReachable ? (stack?.dns?.dmarc?.policy || 'missing') : 'unknown';\n  const emailSecurityScore = stackReachable ? numOrNull(stack?.dns?.emailSecurityScore) : null;\n  const httpFetched = stackReachable && stack?.http?.reachable === true;\n  const httpSecurityScore = httpFetched ? numOrNull(stack?.http?.securityHeaders?.score) : null;\n  const sslDaysUntilExpiry = stackReachable ? numOrNull(stack?.tls?.daysUntilExpiry) : null;\n  const hasTlsExpiry = sslDaysUntilExpiry !== null;\n  const tlsExpired = stackReachable && (stack?.tls?.isExpired === true || (hasTlsExpiry && sslDaysUntilExpiry < 0));\n  const rdapExpiresDate = stack?.rdap?.expiresDate || '';\n\n  const aiReadinessScore = auditReachable ? numOrNull(audit?.aiReadinessScore) : null;\n  const llmsTxtExists = auditReachable && typeof audit?.llmsTxt?.exists === 'boolean' ? audit.llmsTxt.exists : null;\n  const llmsTxtIsPlatformDefault = auditReachable && typeof audit?.llmsTxt?.isPlatformDefault === 'boolean' ? audit.llmsTxt.isPlatformDefault : null;\n  const brokenUrlCount = auditReachable ? numOrNull(audit?.summary?.brokenUrlCount) : null;\n\n  const detectedTechNames = Array.isArray(stack?.technologies)\n    ? stack.technologies.map((t) => String(typeof t === 'string' ? t : (t?.name || ''))).filter(Boolean)\n    : [];\n  const verifiedServices = Array.isArray(stack?.dns?.verifiedServices)\n    ? stack.dns.verifiedServices.map((s) => String(typeof s === 'string' ? s : (s?.service || s?.name || ''))).filter(Boolean)\n    : [];\n  const allTechSignals = [...new Set([...detectedTechNames, ...verifiedServices])];\n  const adPixelsList = allTechSignals.filter((name) =>\n    adPixelKeywords.some((kw) => name.toLowerCase().includes(kw))\n  );\n  const commercialMatch =\n    allTechSignals.find((name) => commercialStacks.some((kw) => name.toLowerCase().includes(kw))) ||\n    (commercialStacks.some((kw) => cms.toLowerCase().includes(kw)) ? cms : '');\n\n  let score = 0;\n  const talkingPoints = [];\n\n  if (stackReachable && (dmarcPolicy === 'missing' || dmarcPolicy === 'none')) {\n    score += 25;\n    talkingPoints.push(`DMARC policy is '${dmarcPolicy}' (SPF: ${spfPolicy}, mail: ${mailProvider})`);\n  }\n  if (tlsExpired) {\n    score += 20;\n    talkingPoints.push(\n      hasTlsExpiry\n        ? `TLS certificate expired ${Math.abs(sslDaysUntilExpiry)} day(s) ago`\n        : 'TLS certificate is expired'\n    );\n  } else if (hasTlsExpiry && sslDaysUntilExpiry < batch.sslWarningDays) {\n    score += 20;\n    talkingPoints.push(`TLS certificate expires in ${sslDaysUntilExpiry} days`);\n  }\n  if (auditReachable && llmsTxtExists === false) {\n    score += 15;\n    talkingPoints.push('Missing /llms.txt');\n  } else if (auditReachable && llmsTxtIsPlatformDefault === true) {\n    score += 10;\n    talkingPoints.push('Platform-default /llms.txt (no custom curation)');\n  }\n  if (auditReachable && aiReadinessScore !== null && aiReadinessScore < 75) {\n    score += 20;\n    talkingPoints.push(`Low AI-Readiness score (${aiReadinessScore}/100)`);\n  }\n  if (auditReachable && brokenUrlCount !== null && brokenUrlCount > 0) {\n    score += 15;\n    talkingPoints.push(`${brokenUrlCount} broken sitemap/sample URL(s)`);\n  }\n  if (httpFetched && httpSecurityScore !== null && httpSecurityScore < 60) {\n    score += 10;\n    talkingPoints.push(`Weak HTTP security headers (${httpSecurityScore}/100)`);\n  }\n  if (commercialMatch || Boolean(shopifyTheme) || adPixelsList.length > 0) {\n    score += 10;\n    const label = shopifyTheme ? `Shopify: ${shopifyTheme}` : (commercialMatch || adPixelsList[0]);\n    talkingPoints.push(`Active commercial/ad stack (${label})`);\n  }\n\n  const opportunityScore = Math.min(100, score);\n  const route = opportunityScore >= batch.hotScoreThreshold ? 'hot_lead' : 'nurture';\n\n  out.push({\n    json: {\n      domain,\n      batchIndex: batch.batchIndex,\n      totalBatches: batch.totalBatches,\n      route,\n      failureType: '',\n      opportunityScore,\n      cms,\n      shopifyTheme,\n      cdn,\n      technologies: detectedTechNames.join(', '),\n      adPixels: adPixelsList.join(', '),\n      verifiedSaaSServices: verifiedServices.join(', '),\n      mailProvider,\n      spfPolicy,\n      dmarcPolicy,\n      emailSecurityScore,\n      httpSecurityScore,\n      sslDaysUntilExpiry,\n      rdapExpiresDate,\n      aiReadinessScore,\n      llmsTxtExists,\n      llmsTxtIsPlatformDefault,\n      brokenUrlCount,\n      salesTalkingPointsText: talkingPoints.join(' | '),\n      errorsText: errs.join('; '),\n      auditedAt: new Date().toISOString(),\n    },\n  });\n}\n\nreturn out;"
+      },
+      "id": "bulk-code-join",
+      "name": "Join Batch, Score & Flatten CRM Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bulk-crm-key",
+              "name": "crmUpsertKey",
+              "value": "={{ $json.domain }}",
+              "type": "string"
+            },
+            {
+              "id": "bulk-crm-stage",
+              "name": "crmStage",
+              "value": "={{ $json.route === 'hot_lead' ? 'priority_outreach' : ($json.route === 'nurture' ? 'nurture_backlog' : ($json.failureType === 'api_error' ? 'api_error_retry' : 'unreachable_zero_cost')) }}",
+              "type": "string"
+            },
+            {
+              "id": "bulk-crm-note",
+              "name": "crmNote",
+              "value": "={{ $json.route === 'failed' ? $json.errorsText : ($json.salesTalkingPointsText || 'Healthy baseline') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "bulk-set-crm-row",
+      "name": "Prepare CRM Upsert Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2090,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "id": "bulk-wait-cooldown",
+      "name": "Batch Cooldown (1s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2310,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((i) => i.json || {});\nconst firstBatch = $('Validate, Deduplicate & Chunk Into 50-Domain Batches').first()?.json || {};\n\nconst hot = rows.filter((r) => r.route === 'hot_lead');\nconst nurture = rows.filter((r) => r.route === 'nurture');\nconst failed = rows.filter((r) => r.route === 'failed');\nconst apiErrors = failed.filter((r) => r.failureType === 'api_error');\nconst unreachable = failed.filter((r) => r.failureType !== 'api_error');\nconst reachable = rows.filter((r) => r.route !== 'failed');\n\nconst avg = (arr, key) => {\n  const vals = arr.map((x) => x[key]).filter((v) => typeof v === 'number' && Number.isFinite(v));\n  return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;\n};\nconst fmt = (v) => (typeof v === 'number' ? `${v}/100` : 'N/A');\n\nconst avgOpp = avg(reachable, 'opportunityScore');\nconst avgAi = avg(reachable, 'aiReadinessScore');\nconst avgEmail = avg(reachable, 'emailSecurityScore');\n\nconst topHot = [...hot]\n  .sort((a, b) => (b.opportunityScore ?? 0) - (a.opportunityScore ?? 0))\n  .slice(0, 10)\n  .map((r) => `- ${r.domain} (${r.opportunityScore}/100) | CMS: ${r.cms}, DMARC: ${r.dmarcPolicy}, AI: ${fmt(r.aiReadinessScore)}`);\n\nconst lines = [\n  `Bulk CRM Domain Enrichment Complete`,\n  `- Processed: ${rows.length} domains across ${firstBatch.totalBatches || 1} batch(es) (Invalid skipped: ${firstBatch.invalidCount || 0})`,\n  `- Breakdown: Hot Leads ${hot.length} | Nurture ${nurture.length} | Unreachable ($0) ${unreachable.length}${apiErrors.length ? ` | API Errors ${apiErrors.length}` : ''}`,\n  `- Averages: Opportunity ${fmt(avgOpp)} | AI-Readiness ${fmt(avgAi)} | Email Security ${fmt(avgEmail)}`,\n];\nif (topHot.length > 0) {\n  lines.push(`\\nTop Hot Leads (up to 10):\\n${topHot.join('\\n')}`);\n}\n\nreturn [\n  {\n    json: {\n      totalProcessed: rows.length,\n      totalBatches: firstBatch.totalBatches || 1,\n      invalidCount: firstBatch.invalidCount || 0,\n      hotLeadCount: hot.length,\n      nurtureCount: nurture.length,\n      unreachableCount: unreachable.length,\n      apiErrorCount: apiErrors.length,\n      avgOpportunityScore: avgOpp,\n      avgAiReadinessScore: avgAi,\n      avgEmailSecurityScore: avgEmail,\n      digestWebhookUrl: firstBatch.digestWebhookUrl || '',\n      summaryMarkdown: lines.join('\\n'),\n    },\n  },\n];"
+      },
+      "id": "bulk-code-summary",
+      "name": "Compile Bulk Run Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bulk-has-webhook",
+              "leftValue": "={{ $json.digestWebhookUrl.startsWith('https://') && !$json.digestWebhookUrl.includes('REPLACE/WITH/') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "bulk-if-webhook",
+      "name": "Is Summary Webhook Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.digestWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.digestWebhookUrl.toLowerCase().includes('discord.com/api/webhooks/') || $json.digestWebhookUrl.toLowerCase().includes('discordapp.com/api/webhooks/') ? { content: $json.summaryMarkdown.length > 1950 ? $json.summaryMarkdown.slice(0, 1947) + '...' : $json.summaryMarkdown } : { text: $json.summaryMarkdown }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "bulk-http-summary",
+      "name": "Send Bulk Run Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2040,
+        -80
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sample CRM Input & Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample CRM Input & Settings": {
+      "main": [
+        [
+          {
+            "node": "Validate, Deduplicate & Chunk Into 50-Domain Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate, Deduplicate & Chunk Into 50-Domain Batches": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Batches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Batches?": {
+      "main": [
+        [
+          {
+            "node": "Loop Over 50-Domain Batches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop Safely (No Credits Spent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over 50-Domain Batches": {
+      "main": [
+        [
+          {
+            "node": "Compile Bulk Run Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enrich Tech-Stack, DMARC, SSL & RDAP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Tech-Stack, DMARC, SSL & RDAP": {
+      "main": [
+        [
+          {
+            "node": "Audit AI-Readiness, llms.txt & SEO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit AI-Readiness, llms.txt & SEO": {
+      "main": [
+        [
+          {
+            "node": "Join Batch, Score & Flatten CRM Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join Batch, Score & Flatten CRM Rows": {
+      "main": [
+        [
+          {
+            "node": "Prepare CRM Upsert Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare CRM Upsert Row": {
+      "main": [
+        [
+          {
+            "node": "Batch Cooldown (1s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Cooldown (1s)": {
+      "main": [
+        [
+          {
+            "node": "Loop Over 50-Domain Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Bulk Run Summary": {
+      "main": [
+        [
+          {
+            "node": "Is Summary Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Summary Webhook Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Bulk Run Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -4,7 +4,7 @@
 
 # Klonker Data Tools — Hosted Standby MCP Servers & n8n Templates
 
-Official public MCP manifests (`server.json`), Claude/Cursor configs, SDK examples, 8 ready-to-import **n8n Cloud & self-hosted templates**, and open raw-HTTP benchmark studies for **Klonker Data Tools** — 5 lightweight, pure-HTTP data tools hosted on **Apify Standby MCP** (256 MB containers, zero headless browsers, zero proxies).
+Official public MCP manifests (`server.json`), Claude/Cursor configs, a zero-dependency Node CLI (`examples/klonker-cli.mjs`), SDK examples, 9 ready-to-import **n8n Cloud & self-hosted templates**, and open raw-HTTP benchmark studies for **Klonker Data Tools** — 5 lightweight, pure-HTTP data tools hosted on **Apify Standby MCP** (256 MB containers, zero headless browsers, zero proxies).
 
 > **Repo transparency:** This repository contains the open manifests, client configs, n8n workflow JSONs, SDK examples, and public datasets. The hosted Actor runtimes themselves run on Apify Cloud (closed-source SaaS infrastructure).
 
@@ -62,9 +62,24 @@ All 5 servers run on Apify's **Pay-Per-Event (PPE)** model and work on Apify's *
 ## Quick Connect (2-Minute Setup)
 
 1. Get a free Apify API token (**`$5/month` free credits**) at [console.apify.com/settings/integrations](https://console.apify.com/settings/integrations).
-2. Pick **one** setup below:
+2. Each of the 5 servers exposes **exactly 1 focused tool** — pick the integration mode that best fits your context budget:
 
-### Recommended — Single Apify Global MCP Gateway (All 5 Tools in 1 Entry)
+### Option A — Single-Tool `/mcp` Endpoints or Zero-Dependency CLI (Minimal Token Overhead)
+
+For **Claude Code** or **Cursor** sessions where you want zero extra tool-schema tokens in your prompt:
+
+- **Zero-Dependency CLI (`0` MCP schema tokens, Node 18+, auto-chunks `>50` / `>100` domains)** — see [examples/klonker-cli.mjs](examples/klonker-cli.mjs):
+
+```bash
+export APIFY_TOKEN="apify_api_..."
+node examples/klonker-cli.mjs audit docs.apify.com --sample 0
+node examples/klonker-cli.mjs stack casper.com allbirds.com
+node examples/klonker-cli.mjs rdap mybrand --tlds com,io,ai,de,dev
+```
+
+- **Attach only the 1–2 individual `/mcp` servers you need** — copy single entries from [examples/cursor-mcp.json](examples/cursor-mcp.json) (e.g., `https://klonker--domain-stack-profiler.apify.actor/mcp`).
+
+### Option B — Single Apify Global MCP Gateway (All 5 Tools in 1 Entry)
 
 **Claude Code 1-Command CLI (OAuth or Bearer Token):**
 
@@ -90,7 +105,7 @@ Then run `/mcp` inside Claude Code -> **Authenticate** to sign in with Apify OAu
 }
 ```
 
-### Claude Desktop (`mcp-remote` Bridge for Local `claude_desktop_config.json`)
+### Option C — Claude Desktop (`mcp-remote` Bridge for Local `claude_desktop_config.json`)
 
 Local `claude_desktop_config.json` files require a `stdio` command (`mcp-remote` bridges to Streamable HTTP with headers; native HTTP URLs are only supported via Claude's web Connectors UI) — see [examples/claude-desktop.json](examples/claude-desktop.json):
 
@@ -111,10 +126,6 @@ Local `claude_desktop_config.json` files require a `stdio` command (`mcp-remote`
 }
 ```
 
-### Alternative — Dedicated Direct Standby `/mcp` URLs (Per Tool)
-
-If you want to expose only 1–2 tools to keep your LLM prompt context small, copy only the servers you need from [examples/cursor-mcp.json](examples/cursor-mcp.json).
-
 ---
 
 ## Budget & Spend Protection
@@ -132,9 +143,10 @@ If you want to expose only 1–2 tools to keep your LLM prompt context small, co
 
 ## Ready-to-Import n8n Workflow Templates (n8n Cloud & Self-Hosted)
 
-Zero `$env` variables — all **8 templates** (3 multi-track flagship pipelines + 5 single-actor starters) use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, graceful `onError: continueRegularOutput` handling, and Slack/Discord auto-adapting webhook payloads:
+Zero `$env` variables — all **9 templates** (4 multi-track / bulk pipelines + 5 single-actor starters) use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, graceful `onError: continueRegularOutput` handling, and Slack/Discord auto-adapting webhook payloads:
 
-- **Flagship Pipeline #1 (B2B Qualification + AI-Readiness):** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification (Tech-Stack, Ad Pixels, DNS-TXT SaaS, DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest)
+- **Flagship Pipeline #1 (B2B Qualification + AI-Readiness — up to 50 domains/run):** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification (Tech-Stack, Ad Pixels, DNS-TXT SaaS, DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest)
+- **Bulk CRM Pipeline (500 to 10,000+ Leads — Auto-Chunking 50-Domain Loop):** [templates/n8n/bulk-crm-domain-enrichment-50-batch-loop.json](templates/n8n/bulk-crm-domain-enrichment-50-batch-loop.json) — Accepts any Google Sheets / HubSpot / Airtable / CSV lead list, auto-chunks into 50-domain API batches via `SplitInBatches`, writes flat CRM rows incrementally after every batch, and compiles one final rollup summary
 - **Flagship Pipeline #2 (Gov Procurement & SEC Filings Radar):** [templates/n8n/gov-procurement-sec-filings-radar.json](templates/n8n/gov-procurement-sec-filings-radar.json) — Dual-track EU TED + USASpending + SEC EDGAR Radar with CPV noise filtering, 3-day rolling window, top-5 urgent alerts & executive digest
 - **Flagship Pipeline #3 (AI & Biotech Open Research Radar):** [templates/n8n/weekly-ai-biotech-research-radar.json](templates/n8n/weekly-ai-biotech-research-radar.json) — Dual-track cross-source DOI deduplication across OpenAlex, Crossref, arXiv & Europe PMC with impact scoring & top-5 breakthrough alerts
 1. [templates/n8n/ai-readiness-auditor-workflow.json](templates/n8n/ai-readiness-auditor-workflow.json) — Weekly AI-Readiness, `llms.txt` & Broken-Link SEO Monitor
@@ -144,6 +156,7 @@ Zero `$env` variables — all **8 templates** (3 multi-track flagship pipelines 
 5. [templates/n8n/open-research-papers-mcp-workflow.json](templates/n8n/open-research-papers-mcp-workflow.json) — Weekly Open Research Radar (OpenAlex, Crossref, arXiv & Europe PMC / PubMed)
 
 See also:
+- [examples/klonker-cli.mjs](examples/klonker-cli.mjs) — Zero-dependency Node 18+ CLI wrapper (`0` MCP schema tokens, auto-chunks large domain lists)
 - [examples/make-http.md](examples/make-http.md) — Make.com HTTP module guide (timeout tips, Iterator array shape & spend-cap options)
 - [examples/apify-client.ts](examples/apify-client.ts) — TypeScript SDK examples (with status checks & pagination)
 - [examples/apify-client.py](examples/apify-client.py) — Python SDK examples (`apify-client` v2 & v3 compatible)

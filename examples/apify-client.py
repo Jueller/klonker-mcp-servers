@@ -2,16 +2,20 @@ import os
 from apify_client import ApifyClient
 
 client = ApifyClient(os.environ["APIFY_TOKEN"])
+# Optional hard per-run USD spend-cap (minimum $0.05 on all Klonker Actors)
+MAX_CHARGE_USD = 0.50
 
 # 1. AI-Readiness Auditor
 audit_run = client.actor("klonker/ai-readiness-auditor").call(
-    run_input={"domains": ["docs.apify.com"], "maxSitemapUrlsToSample": 5}
+    run_input={"domains": ["docs.apify.com"], "maxSitemapUrlsToSample": 5},
+    max_total_charge_usd=MAX_CHARGE_USD,
 )
 print("Audit:", client.dataset(audit_run["defaultDatasetId"]).list_items().items)
 
 # 2. Domain Stack Profiler
 profile_run = client.actor("klonker/domain-stack-profiler").call(
-    run_input={"domains": ["cloudflare.com"], "includeRdap": True, "includeTls": True}
+    run_input={"domains": ["cloudflare.com"], "includeRdap": True, "includeTls": True},
+    max_total_charge_usd=MAX_CHARGE_USD,
 )
 print("Profile:", client.dataset(profile_run["defaultDatasetId"]).list_items().items)
 
@@ -23,7 +27,8 @@ gov_run = client.actor("klonker/gov-filings-gateway").call(
         "buyerCountries": ["DEU"],
         "secCiksOrTickers": ["AAPL"],
         "limitPerSource": 5,
-    }
+    },
+    max_total_charge_usd=MAX_CHARGE_USD,
 )
 print("Gov Records:", client.dataset(gov_run["defaultDatasetId"]).list_items().items)
 
@@ -33,7 +38,8 @@ rdap_run = client.actor("klonker/domain-availability-rdap").call(
         "baseNames": ["klonker-demo-brand"],
         "tlds": ["com", "io", "ai", "de", "dev"],
         "maxChecks": 10,
-    }
+    },
+    max_total_charge_usd=MAX_CHARGE_USD,
 )
 print("Availability:", client.dataset(rdap_run["defaultDatasetId"]).list_items().items)
 
@@ -44,6 +50,7 @@ papers_run = client.actor("klonker/open-research-papers-mcp").call(
         "sources": ["openalex", "crossref", "arxiv", "europe_pmc"],
         "yearFrom": 2023,
         "limitPerSource": 5,
-    }
+    },
+    max_total_charge_usd=MAX_CHARGE_USD,
 )
 print("Papers:", client.dataset(papers_run["defaultDatasetId"]).list_items().items)

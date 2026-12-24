@@ -2,6 +2,8 @@
 
 Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, method **POST**, and header `Authorization: Bearer <YOUR_APIFY_TOKEN>`.
 
+> **Hard Spend-Cap (`maxTotalChargeUsd`):** For strict per-run USD budgets in automated Make scenarios, you can call Apify's standard Run-Sync API with `?maxTotalChargeUsd=0.50` (minimum `$0.05`), e.g. `POST https://api.apify.com/v2/acts/klonker~domain-stack-profiler/run-sync-get-dataset-items?maxTotalChargeUsd=0.50`. When using the ultra-fast Standby `/api/run` URLs below, cap batch sizes in your JSON body and configure a monthly spending limit in *Apify Console → Billing → Limits*.
+
 ## 1. AI-Readiness Auditor
 
 - **URL:** `https://klonker--ai-readiness-auditor.apify.actor/api/run`

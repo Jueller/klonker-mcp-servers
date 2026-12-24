@@ -116,3 +116,4 @@ Schema version `2025-12-11` (`remotes[].type: "streamable-http"`):
 - **RFC 9309 `robots.txt` (§ 44b UrhG):** Strict origin-level `robots.txt` enforcement.
 - **Public Endpoints & SSRF Safe:** Queries public and official open-data endpoints only; private/RFC1918/metadata IPs blocked on every hop.
 - **Zero-Waste Pay-Per-Event:** `$0` charged on unreachable targets, empty datasets, or validation errors.
+- **Hard Spend-Cap (`maxTotalChargeUsd`):** Every Actor supports Apify's built-in `maxTotalChargeUsd` per-run USD ceiling (minimum `$0.05`) in Console UI, TypeScript/Python SDKs (`{ maxTotalChargeUsd: 0.50 }` / `max_total_charge_usd=0.50`), and Apify Run REST API (`?maxTotalChargeUsd=0.50`), stopping cleanly when reached without overcharging. For Standby `/api/run` & `/mcp`, pair batch-size limits with Apify Console monthly spending limits (*Billing → Limits*).

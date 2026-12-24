@@ -20,7 +20,7 @@
     {
       "parameters": {
         "content": "## 1. Trigger, Validate & Expand Names × TLDs\nAccepts Webhook POST requests or Manual test runs. Expands `baseNames × tlds`, deduplicates explicit `domains`, and caps at 100 checks before spending any Apify credits.",
-        "height": 420,
+        "height": 440,
         "width": 760,
         "color": 7
       },
@@ -52,7 +52,7 @@
     {
       "parameters": {
         "content": "## 3. Multi-Branch Routing & HTTP 200 JSON Response\nRoutes each domain into `available_to_register` vs. `expiring_soon_watch` (<= 60 days) vs. `taken` vs. `unknown_zero_cost`, merges all 3 branches, aggregates, and responds HTTP 200.",
-        "height": 540,
+        "height": 570,
         "width": 1340,
         "color": 7
       },
@@ -69,7 +69,7 @@
       "parameters": {
         "content": "### Bearer Auth Credential\nAttach your **Apify API Token (Bearer)** credential on **Check Domain Availability & RDAP** (`$0.002` Free -> `$0.0015` Gold+/domain; `$0` when `unknown` or on errors).",
         "height": 120,
-        "width": 300,
+        "width": 340,
         "color": 1
       },
       "id": "sticky-warning",
@@ -77,8 +77,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        960,
-        500
+        1440,
+        510
       ]
     },
     {
@@ -157,7 +157,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const raw = $input.first().json.body ?? $input.first().json ?? {};\nconst explicit = Array.isArray(raw.domains) ? raw.domains : [];\nconst baseNames = Array.isArray(raw.baseNames) ? raw.baseNames : [];\nconst rawTlds = Array.isArray(raw.tlds) && raw.tlds.length > 0 ? raw.tlds : ['com', 'io', 'ai', 'de', 'co', 'dev'];\nconst maxChecks = Math.min(Math.max(Number(raw.maxChecks) || 100, 1), 100);\nconst expiringSoonDays = Math.min(Math.max(Number(raw.expiringSoonDays) || 60, 1), 365);\n\nconst seen = new Set();\nconst expanded = [];\nconst pushDomain = (val) => {\n  const clean = String(val || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split(/[/?#]/)[0].replace(/:\\d+$/, '').replace(/^www\\./, '').replace(/^\\.+|\\.+$/g, '');\n  if (!clean || !clean.includes('.') || clean.includes(' ') || seen.has(clean)) return;\n  seen.add(clean);\n  expanded.push(clean);\n};\n\nfor (const d of explicit) pushDomain(d);\n\nconst tlds = rawTlds\n  .map((t) => String(t || '').trim().toLowerCase().replace(/^\\.+|\\.+$/g, ''))\n  .filter(Boolean);\n\nfor (const base of baseNames) {\n  let cleanBase = String(base || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split(/[/?#]/)[0].replace(/:\\d+$/, '').replace(/^www\\./, '').replace(/^\\.+|\\.+$/g, '');\n  if (cleanBase.includes('.')) cleanBase = cleanBase.split('.')[0];\n  if (!cleanBase || cleanBase.includes(' ')) continue;\n  for (const tld of tlds) pushDomain(`${cleanBase}.${tld}`);\n}\n\nconst domains = expanded.slice(0, maxChecks);\nreturn [{ json: { domains, domainCount: domains.length, truncatedCandidateCount: Math.max(0, expanded.length - domains.length), expiringSoonDays, isValid: domains.length > 0 } }];"
+        "jsCode": "const raw = $input.first().json.body ?? $input.first().json ?? {};\nconst explicit = Array.isArray(raw.domains) ? raw.domains : [];\nconst baseNames = Array.isArray(raw.baseNames) ? raw.baseNames : [];\nconst rawTlds = Array.isArray(raw.tlds) && raw.tlds.length > 0 ? raw.tlds : ['com', 'io', 'ai', 'de', 'co', 'dev'];\nconst maxChecks = Math.min(Math.max(Number(raw.maxChecks) || 100, 1), 100);\nconst expiringSoonDays = Math.min(Math.max(Number(raw.expiringSoonDays) || 60, 1), 365);\n\nconst validTldRe = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/i;\nconst validLabelRe = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;\nconst seen = new Set();\nconst expanded = [];\n\nconst pushDomain = (val) => {\n  const rawStr = String(val ?? '').trim();\n  if (!rawStr || /\\s/.test(rawStr)) return;\n  const hasHttpScheme = /^https?:\\/\\//i.test(rawStr);\n  const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(rawStr);\n  const isBareHostPort = /^[^:/?#\\\\]+:\\d{1,5}(?:[/?#]|$)/.test(rawStr);\n  if ((hasExplicitScheme && !hasHttpScheme && !isBareHostPort) || /^https?:\\/\\/\\//i.test(rawStr)) return;\n  if (rawStr.replace(/^https?:\\/\\//i, '').split(/[/?#\\\\]/)[0].includes('@')) return;\n\n  let clean = '';\n  if (typeof URL === 'function') {\n    try {\n      clean = new URL(hasHttpScheme ? rawStr : `https://${rawStr}`).hostname.toLowerCase().replace(/\\.$/, '');\n    } catch {\n      return;\n    }\n  } else {\n    clean = rawStr\n      .replace(/^https?:\\/\\//i, '')\n      .split(/[/?#\\\\]/)[0]\n      .replace(/^.*@/, '')\n      .replace(/:\\d+$/, '')\n      .toLowerCase()\n      .replace(/\\.$/, '');\n  }\n\n  const rawLabels = clean.split('.');\n  if (rawLabels.length >= 3 && rawLabels[0] === 'www') {\n    clean = rawLabels.slice(1).join('.');\n  }\n  if (\n    !clean ||\n    clean.length > 253 ||\n    clean.includes(':') ||\n    clean.startsWith('[') ||\n    clean === 'localhost' ||\n    clean.endsWith('.localhost') ||\n    clean.endsWith('.local') ||\n    clean.endsWith('.localdomain') ||\n    clean.endsWith('.internal') ||\n    clean.endsWith('.lan') ||\n    clean.endsWith('.home.arpa') ||\n    clean.endsWith('.arpa')\n  ) return;\n\n  const labels = clean.split('.');\n  const tld = labels[labels.length - 1] || '';\n  if (labels.length < 2 || !labels.every((l) => validLabelRe.test(l)) || !validTldRe.test(tld)) return;\n  if (seen.has(clean)) return;\n  seen.add(clean);\n  expanded.push(clean);\n};\n\nfor (const d of explicit) pushDomain(d);\n\nconst isReservedTld = (t) => t === 'localhost' || t === 'local' || t === 'localdomain' || t === 'internal' || t === 'lan' || t === 'arpa';\nconst isValidTldSuffix = (t) => {\n  const parts = t.split('.');\n  if (parts.length < 1 || parts.length > 2) return false;\n  const top = parts[parts.length - 1];\n  if (isReservedTld(top)) return false;\n  return parts.every((p) => validLabelRe.test(p)) && validTldRe.test(top);\n};\nconst tlds = rawTlds\n  .map((t) => String(t || '').trim().toLowerCase().replace(/^\\.+|\\.+$/g, ''))\n  .filter((t) => isValidTldSuffix(t));\n\nfor (const base of baseNames) {\n  let cleanBase = String(base || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split(/[/?#\\\\]/)[0].replace(/:\\d+$/, '').replace(/^www\\./, '').replace(/^\\.+|\\.+$/g, '');\n  if (cleanBase.includes('.')) cleanBase = cleanBase.split('.')[0];\n  if (!cleanBase || !validLabelRe.test(cleanBase)) continue;\n  for (const tld of tlds) pushDomain(`${cleanBase}.${tld}`);\n}\n\nconst domains = expanded.slice(0, maxChecks);\nreturn [{ json: { domains, domainCount: domains.length, truncatedCandidateCount: Math.max(0, expanded.length - domains.length), expiringSoonDays, isValid: domains.length > 0 } }];"
       },
       "id": "code-validate-expand",
       "name": "Validate & Expand Names/TLDs",
@@ -234,9 +234,9 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"expiringSoonDays\": {{ $json.expiringSoonDays }},\n  \"timeoutMs\": 10000\n}",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"expiringSoonDays\": {{ $json.expiringSoonDays }},\n  \"timeoutMs\": 8000\n}",
         "options": {
-          "timeout": 60000
+          "timeout": 180000
         }
       },
       "id": "call-checker",
@@ -290,7 +290,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ status: $json.error ? 'upstream_error' : 'empty', totalChecked: 0, availableDomains: [], expiringSoonDomains: [], domains: [], errors: $json.errors || ($json.error ? [typeof $json.error === 'string' ? $json.error : ($json.error.message || 'Upstream API error')] : []) }) }}",
+        "responseBody": "={{ JSON.stringify({ status: ($json.billing?.chargeLimitReached || $json.error?.status === 402 || $json.error?.statusCode === 402 || String($json.error?.httpCode || '') === '402' || /\\b402\\b|charge.?limit|payment required/i.test(String(typeof $json.error === 'string' ? $json.error : ($json.error?.message || '')))) ? 'billing_limit_reached' : ($json.error ? 'upstream_error' : 'empty'), totalChecked: 0, chargeLimitReached: Boolean($json.billing?.chargeLimitReached || $json.error?.status === 402 || $json.error?.statusCode === 402 || String($json.error?.httpCode || '') === '402' || /\\b402\\b|charge.?limit|payment required/i.test(String(typeof $json.error === 'string' ? $json.error : ($json.error?.message || '')))), availableDomains: [], expiringSoonDomains: [], domains: [], errors: $json.errors || ($json.error ? [typeof $json.error === 'string' ? $json.error : ($json.error.message || 'Upstream API error')] : []) }) }}",
         "options": {
           "responseCode": 200
         }
@@ -589,7 +589,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ totalChecked: $json.domains.length, truncatedCandidateCount: $('Validate & Expand Names/TLDs').first().json.truncatedCandidateCount || 0, availableDomains: $json.domains.filter((d) => d.actionBucket === 'available_to_register').map((d) => d.domain), expiringSoonDomains: $json.domains.filter((d) => d.actionBucket === 'expiring_soon_watch').map((d) => d.domain), takenCount: $json.domains.filter((d) => d.actionBucket === 'taken').length, unknownZeroCostCount: $json.domains.filter((d) => d.actionBucket === 'unknown_zero_cost').length, domains: $json.domains, errors: $('Check Domain Availability & RDAP').first().json.errors || [] }) }}",
+        "responseBody": "={{ JSON.stringify({ totalChecked: $json.domains.length, truncatedCandidateCount: $('Validate & Expand Names/TLDs').first().json.truncatedCandidateCount || 0, chargeLimitReached: Boolean($('Check Domain Availability & RDAP').first().json.billing?.chargeLimitReached), availableDomains: $json.domains.filter((d) => d.actionBucket === 'available_to_register').map((d) => d.domain), expiringSoonDomains: $json.domains.filter((d) => d.actionBucket === 'expiring_soon_watch').map((d) => d.domain), takenCount: $json.domains.filter((d) => d.actionBucket === 'taken').length, unknownZeroCostCount: $json.domains.filter((d) => d.actionBucket === 'unknown_zero_cost').length, domains: $json.domains, errors: $('Check Domain Availability & RDAP').first().json.errors || [] }) }}",
         "options": {
           "responseCode": 200
         }

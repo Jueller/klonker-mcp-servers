@@ -52,7 +52,7 @@
     {
       "parameters": {
         "content": "## 3. Security Status Tagging & HTTP 200 Response\nTags domains with expiring SSL (<30d) or weak/missing DMARC as `attention_required` vs. `healthy`, merges both branches, aggregates into one JSON payload, and responds HTTP 200.",
-        "height": 420,
+        "height": 440,
         "width": 1160,
         "color": 7
       },
@@ -69,7 +69,7 @@
       "parameters": {
         "content": "### Bearer Auth Credential\nAttach your **Apify API Token (Bearer)** credential on **Profile Domain Tech-Stack & DNS/SSL** (`$0.005` Free -> `$0.0028` Gold/domain; `$0` on errors).",
         "height": 120,
-        "width": 290,
+        "width": 340,
         "color": 1
       },
       "id": "sticky-warning",
@@ -77,8 +77,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        960,
-        500
+        1440,
+        510
       ]
     },
     {
@@ -100,7 +100,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const raw = $input.first().json.body?.domains;\nconst list = Array.isArray(raw) ? raw : [];\nconst allCleaned = [...new Set(\n  list\n    .map((d) => String(d || '').trim().toLowerCase().replace(/^https?:\\/\\//, '').split(/[/?#]/)[0].replace(/:\\d+$/, '').replace(/^www\\./, ''))\n    .filter((d) => d.includes('.') && !d.includes(' '))\n)];\nconst cleaned = allCleaned.slice(0, 50);\nreturn [{ json: { domains: cleaned, domainCount: cleaned.length, truncatedDomainsCount: Math.max(0, allCleaned.length - cleaned.length), isValid: cleaned.length > 0 } }];"
+        "jsCode": "const raw = $input.first().json.body?.domains;\nconst list = Array.isArray(raw) ? raw : [];\nconst seen = new Set();\nconst allCleaned = [];\nconst invalidInputs = [];\n\nfor (const entry of list) {\n  const rawStr = String(entry ?? '').trim();\n  if (!rawStr) continue;\n  if (/\\s/.test(rawStr)) {\n    invalidInputs.push(rawStr);\n    continue;\n  }\n  const hasHttpScheme = /^https?:\\/\\//i.test(rawStr);\n  const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(rawStr);\n  const isBareHostPort = /^[^:/?#\\\\]+:\\d{1,5}(?:[/?#]|$)/.test(rawStr);\n  if ((hasExplicitScheme && !hasHttpScheme && !isBareHostPort) || /^https?:\\/\\/\\//i.test(rawStr)) {\n    invalidInputs.push(rawStr);\n    continue;\n  }\n  if (rawStr.replace(/^https?:\\/\\//i, '').split(/[/?#\\\\]/)[0].includes('@')) {\n    invalidInputs.push(rawStr);\n    continue;\n  }\n\n  let host = '';\n  if (typeof URL === 'function') {\n    try {\n      host = new URL(hasHttpScheme ? rawStr : `https://${rawStr}`).hostname.toLowerCase().replace(/\\.$/, '');\n    } catch {\n      invalidInputs.push(rawStr);\n      continue;\n    }\n  } else {\n    host = rawStr\n      .replace(/^https?:\\/\\//i, '')\n      .split(/[/?#\\\\]/)[0]\n      .replace(/^.*@/, '')\n      .replace(/:\\d+$/, '')\n      .toLowerCase()\n      .replace(/\\.$/, '');\n  }\n\n  const rawLabels = host.split('.');\n  if (rawLabels.length >= 3 && rawLabels[0] === 'www') {\n    host = rawLabels.slice(1).join('.');\n  }\n  const isReservedHost =\n    !host ||\n    host.includes(':') ||\n    host.startsWith('[') ||\n    host === 'localhost' ||\n    host.endsWith('.localhost') ||\n    host.endsWith('.local') ||\n    host.endsWith('.localdomain') ||\n    host.endsWith('.internal') ||\n    host.endsWith('.lan') ||\n    host.endsWith('.home.arpa') ||\n    host.endsWith('.arpa');\n\n  const labels = host.split('.');\n  const tld = labels[labels.length - 1] || '';\n  const validLabels =\n    labels.length >= 2 &&\n    labels.every((l) => l.length >= 1 && l.length <= 63 && !l.startsWith('-') && !l.endsWith('-') && /^[a-z0-9-]+$/i.test(l));\n  const validTld = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/i.test(tld);\n\n  if (isReservedHost || host.length > 253 || !validLabels || !validTld) {\n    invalidInputs.push(rawStr);\n    continue;\n  }\n  if (seen.has(host)) continue;\n  seen.add(host);\n  allCleaned.push(host);\n}\n\nconst cleaned = allCleaned.slice(0, 50);\nreturn [{ json: { domains: cleaned, domainCount: cleaned.length, truncatedDomainsCount: Math.max(0, allCleaned.length - cleaned.length), invalidInputs, isValid: cleaned.length > 0 } }];"
       },
       "id": "code-validate",
       "name": "Validate & Deduplicate Domains",
@@ -177,9 +177,9 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"includeRdap\": true,\n  \"includeTls\": true\n}",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"includeRdap\": true,\n  \"includeTls\": true,\n  \"timeoutMs\": 8000\n}",
         "options": {
-          "timeout": 60000
+          "timeout": 180000
         }
       },
       "id": "call-profiler",
@@ -233,7 +233,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ status: $json.error ? 'upstream_error' : 'empty', count: 0, enrichedDomains: [], errors: $json.errors || ($json.error ? [typeof $json.error === 'string' ? $json.error : ($json.error.message || 'Upstream API error')] : []) }) }}",
+        "responseBody": "={{ JSON.stringify({ status: ($json.billing?.chargeLimitReached || $json.error?.status === 402 || $json.error?.statusCode === 402 || String($json.error?.httpCode || '') === '402' || /\\b402\\b|charge.?limit|payment required/i.test(String(typeof $json.error === 'string' ? $json.error : ($json.error?.message || '')))) ? 'billing_limit_reached' : ($json.error ? 'upstream_error' : 'empty'), count: 0, chargeLimitReached: Boolean($json.billing?.chargeLimitReached || $json.error?.status === 402 || $json.error?.statusCode === 402 || String($json.error?.httpCode || '') === '402' || /\\b402\\b|charge.?limit|payment required/i.test(String(typeof $json.error === 'string' ? $json.error : ($json.error?.message || '')))), enrichedDomains: [], errors: $json.errors || ($json.error ? [typeof $json.error === 'string' ? $json.error : ($json.error.message || 'Upstream API error')] : []) }) }}",
         "options": {
           "responseCode": 200
         }
@@ -509,7 +509,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ count: $json.enrichedDomains.length, truncatedDomainsCount: $('Validate & Deduplicate Domains').first().json.truncatedDomainsCount || 0, enrichedDomains: $json.enrichedDomains, errors: $('Profile Domain Tech-Stack & DNS/SSL').first().json.errors || [] }) }}",
+        "responseBody": "={{ JSON.stringify({ count: $json.enrichedDomains.length, truncatedDomainsCount: $('Validate & Deduplicate Domains').first().json.truncatedDomainsCount || 0, chargeLimitReached: Boolean($('Profile Domain Tech-Stack & DNS/SSL').first().json.billing?.chargeLimitReached), enrichedDomains: $json.enrichedDomains, errors: $('Profile Domain Tech-Stack & DNS/SSL').first().json.errors || [] }) }}",
         "options": {
           "responseCode": 200
         }

@@ -154,11 +154,11 @@ See also:
 
 Schema `2025-12-11` (`remotes[].type: "streamable-http"`), Grade A (5/5) on [Glama](https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor):
 
-- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json) (`v1.0.14`)
-- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json) (`v1.0.13`)
-- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json) (`v1.0.12`)
-- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json) (`v1.0.8`)
-- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json) (`v1.0.11`)
+- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json) (`v1.0.15`)
+- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json) (`v1.0.14`)
+- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json) (`v1.0.13`)
+- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json) (`v1.0.9`)
+- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json) (`v1.0.12`)
 
 ---
 

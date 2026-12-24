@@ -4,7 +4,7 @@
 
 # Klonker Data Tools — Hosted Standby MCP Servers & n8n Templates
 
-Official public MCP manifests (`server.json`), Claude/Cursor configs, SDK examples, 6 ready-to-import **n8n Cloud & self-hosted templates**, and open raw-HTTP benchmark studies for **Klonker Data Tools** — 5 lightweight, pure-HTTP data tools hosted on **Apify Standby MCP** (256 MB containers, zero headless browsers, zero proxies).
+Official public MCP manifests (`server.json`), Claude/Cursor configs, SDK examples, 8 ready-to-import **n8n Cloud & self-hosted templates**, and open raw-HTTP benchmark studies for **Klonker Data Tools** — 5 lightweight, pure-HTTP data tools hosted on **Apify Standby MCP** (256 MB containers, zero headless browsers, zero proxies).
 
 > **Repo transparency:** This repository contains the open manifests, client configs, n8n workflow JSONs, SDK examples, and public datasets. The hosted Actor runtimes themselves run on Apify Cloud (closed-source SaaS infrastructure).
 
@@ -66,12 +66,21 @@ All 5 servers run on Apify's **Pay-Per-Event (PPE)** model and work on Apify's *
 
 ### Recommended — Single Apify Global MCP Gateway (All 5 Tools in 1 Entry)
 
-Works natively in **Cursor** (`.cursor/mcp.json`) and **Claude Code** (`.mcp.json`) — see [examples/apify-global-mcp.json](examples/apify-global-mcp.json):
+**Claude Code 1-Command CLI (OAuth or Bearer Token):**
+
+```bash
+claude mcp add --transport http klonker "https://mcp.apify.com/?tools=klonker/ai-readiness-auditor,klonker/domain-stack-profiler,klonker/gov-filings-gateway,klonker/domain-availability-rdap,klonker/open-research-papers-mcp"
+```
+
+Then run `/mcp` inside Claude Code -> **Authenticate** to sign in with Apify OAuth (no manual token copy needed), or pass `--header "Authorization: Bearer <YOUR_APIFY_TOKEN>"`.
+
+**Config JSON — Works in Claude Code (`.mcp.json`) & Cursor (`.cursor/mcp.json`)** — see [examples/apify-global-mcp.json](examples/apify-global-mcp.json):
 
 ```json
 {
   "mcpServers": {
     "klonker-apify-gateway": {
+      "type": "http",
       "url": "https://mcp.apify.com/?tools=klonker/ai-readiness-auditor,klonker/domain-stack-profiler,klonker/gov-filings-gateway,klonker/domain-availability-rdap,klonker/open-research-papers-mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"

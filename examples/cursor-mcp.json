@@ -1,30 +1,35 @@
 {
   "mcpServers": {
     "klonker-ai-readiness-auditor": {
+      "type": "http",
       "url": "https://klonker--ai-readiness-auditor.apify.actor/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
       }
     },
     "klonker-domain-stack-profiler": {
+      "type": "http",
       "url": "https://klonker--domain-stack-profiler.apify.actor/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
       }
     },
     "klonker-gov-filings-gateway": {
+      "type": "http",
       "url": "https://klonker--gov-filings-gateway.apify.actor/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
       }
     },
     "klonker-domain-availability-rdap": {
+      "type": "http",
       "url": "https://klonker--domain-availability-rdap.apify.actor/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
       }
     },
     "klonker-open-research-papers-mcp": {
+      "type": "http",
       "url": "https://klonker--open-research-papers-mcp.apify.actor/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"

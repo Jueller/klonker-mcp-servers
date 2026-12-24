@@ -1,6 +1,7 @@
 {
   "mcpServers": {
     "klonker-apify-gateway": {
+      "type": "http",
       "url": "https://mcp.apify.com/?tools=klonker/ai-readiness-auditor,klonker/domain-stack-profiler,klonker/gov-filings-gateway,klonker/domain-availability-rdap,klonker/open-research-papers-mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_APIFY_TOKEN>"

@@ -4,7 +4,7 @@
 
 # Klonker Data Tools — Hosted Standby MCP Servers & n8n Templates
 
-Official public MCP manifests (`server.json`), Claude/Cursor configs, a zero-dependency Node CLI (`examples/klonker-cli.mjs`), SDK examples, 9 ready-to-import **n8n Cloud & self-hosted templates**, and open raw-HTTP benchmark studies for **Klonker Data Tools** — 5 lightweight, pure-HTTP data tools hosted on **Apify Standby MCP** (256 MB containers, zero headless browsers, zero proxies).
+Official public MCP manifests (`server.json`), Claude/Cursor configs, a zero-dependency Node CLI (`examples/klonker-cli.mjs`), SDK examples, 10 ready-to-import **n8n Cloud & self-hosted templates**, and open raw-HTTP benchmark studies for **Klonker Data Tools** — 5 lightweight, pure-HTTP data tools hosted on **Apify Standby MCP** (256 MB containers, zero headless browsers, zero proxies).
 
 > **Repo transparency:** This repository contains the open manifests, client configs, n8n workflow JSONs, SDK examples, and public datasets. The hosted Actor runtimes themselves run on Apify Cloud (closed-source SaaS infrastructure).
 
@@ -143,8 +143,9 @@ Local `claude_desktop_config.json` files require a `stdio` command (`mcp-remote`
 
 ## Ready-to-Import n8n Workflow Templates (n8n Cloud & Self-Hosted)
 
-Zero `$env` variables — all **9 templates** (4 multi-track / bulk pipelines + 5 single-actor starters) use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, graceful `onError: continueRegularOutput` handling, and Slack/Discord auto-adapting webhook payloads:
+Zero `$env` variables — all **10 templates** (1 end-to-end Google Sheets + Slack + OpenAI bulk pipeline + 4 lightweight multi-track / bulk core pipelines + 5 single-actor starters) use native n8n credentials (`httpBearerAuth`, OAuth2), graceful `onError: continueRegularOutput` handling, and `240s` / `timeoutMs: 8000` batch hardening:
 
+- **End-to-End Bulk B2B Enrichment Pipeline (Google Sheets + Slack + OpenAI — 50-Domain Loop):** [templates/n8n/bulk-b2b-domain-enrichment-sheets-slack-openai.json](templates/n8n/bulk-b2b-domain-enrichment-sheets-slack-openai.json) — Reads `status = pending` leads from Google Sheets, auto-chunks into 50-domain Apify Standby batches via `SplitInBatches`, upserts every batch incrementally back to Google Sheets, drafts optional strictly Non-PII B2B technical audit notes via OpenAI (`gpt-4o-mini`, with deterministic fallback), and posts Hot-Lead alerts + an Executive Run Summary to Slack
 - **Flagship Pipeline #1 (B2B Qualification + AI-Readiness — up to 50 domains/run):** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification (Tech-Stack, Ad Pixels, DNS-TXT SaaS, DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest)
 - **Bulk CRM Pipeline (500 to 10,000+ Leads — Auto-Chunking 50-Domain Loop):** [templates/n8n/bulk-crm-domain-enrichment-50-batch-loop.json](templates/n8n/bulk-crm-domain-enrichment-50-batch-loop.json) — Accepts any Google Sheets / HubSpot / Airtable / CSV lead list, auto-chunks into 50-domain API batches via `SplitInBatches`, writes flat CRM rows incrementally after every batch, and compiles one final rollup summary
 - **Flagship Pipeline #2 (Gov Procurement & SEC Filings Radar):** [templates/n8n/gov-procurement-sec-filings-radar.json](templates/n8n/gov-procurement-sec-filings-radar.json) — Dual-track EU TED + USASpending + SEC EDGAR Radar with CPV noise filtering, 3-day rolling window, top-5 urgent alerts & executive digest

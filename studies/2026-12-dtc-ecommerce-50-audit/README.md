@@ -17,7 +17,7 @@ Full machine-readable dataset (45 columns incl. `llms_txt_is_platform_default`, 
    - **1 brand (`huel.com`) returns HTTP 200 OK with an HTML shell for `/llms.txt`**, which status-code-only checkers falsely count as valid.
 2. **14% (7/50) return `403` or `429` to plain raw HTTP on `/`, yet DNS-TXT still reveals 6–19 SaaS tools on all 7:**
    - **3 Vercel headless storefronts** (`bombas.com`, `drinkag1.com`, `air-up.com`) returned `HTTP 429` to unauthenticated raw HTTP.
-   - **4 Cloudflare-fronted storefronts** (`warbyparker.com`, `ridge.com`, `hexclad.com`, `manscaped.com`) returned `HTTP 403` on `/` (notably, `ridge.com` returned `403` on `/` while still serving Shopify's 5.6 KB `/llms.txt`).
+   - **4 Cloudflare-fronted storefronts** (`warbyparker.com`, `ridge.com`, `hexclad.com`, `manscaped.com`) returned `HTTP 403` on `/` during the stack-profiler pass (note: `ridge.com` passed Cloudflare normally during the separate AI-readiness pass, reflecting real-world edge challenge variance across requests).
    - *Important methodological caveat:* An unauthenticated raw-HTTP `403`/`429` shows how strict edge bot rules react to non-browser fetchers, **not** proof that verified-IP crawlers like `GPTBot` are blocked.
    - Even when HTML is blocked (`403`/`429`), **DNS-TXT verification still surfaced 6–19 verified SaaS & commerce signals on 100% of blocked sites** (e.g., `bombas.com`: 19 services including Shopify, Stripe, OpenAI, Anthropic, Meta, Pinterest; `manscaped.com`: 17 services) and identified **7 additional Shopify merchants** beyond HTML detection (**44/50 = 88% Shopify** overall: `37` via HTML + `7` via DNS-TXT).
 3. **12% (6/50) still run `DMARC p=none` (zero spoofing enforcement):**
@@ -102,7 +102,7 @@ Full machine-readable dataset (45 columns incl. `llms_txt_is_platform_default`, 
 - **Exact Apify Cost Breakdown (for 50 domains):**
   - **Without sitemap URL sampling (`maxSitemapUrlsToSample: 0`):** `50 × ($0.006 + $0.005)` = **`~$0.55` Free tier** (`~$0.32` Gold+).
   - **With 5 sampled sitemap URLs per domain (`maxSitemapUrlsToSample: 5`):** adds up to `5 × $0.0015` per reachable domain = **`~$0.90` Free tier** (`~$0.50` Gold+).
-  - Both fit easily inside Apify's free `$5/month` credit tier, and unreachable targets like `yfood.eu` bill `$0`.
+  - `ai-readiness-auditor` bills `$0` on HTTP timeouts (like `yfood.eu`) and WAF blocks (`401`/`403`/`429`/`503`), whereas `domain-stack-profiler` bills whenever DNS/RDAP enrichment succeeds (as on `yfood.eu`, which returned 8 DNS-TXT SaaS signals + DMARC) and bills `$0` only when HTTP, DNS, and RDAP all fail.
 - **Zero Contact PII:** Zero personal emails, phone numbers, WHOIS/RDAP registrant contacts, or DMARC `rua`/`ruf` addresses were collected or stored.
 
 ---

@@ -361,7 +361,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"sources\": [\"sec_edgar\"],\n  \"secCiksOrTickers\": {{ JSON.stringify($json.secCiksOrTickers) }},\n  \"secFormTypes\": {{ JSON.stringify($json.secFormTypes) }},\n  \"limitPerSource\": {{ $json.limitPerSource }},\n  \"timeoutMs\": 30000\n}",
+        "jsonBody": "={\n  \"sources\": [\"sec_edgar\"],\n  \"secCiksOrTickers\": {{ JSON.stringify($json.secCiksOrTickers) }},\n  \"secFormTypes\": {{ JSON.stringify($json.secFormTypes) }},\n  \"publishedFrom\": {{ JSON.stringify($json.publishedFromTed) }},\n  \"publishedTo\": {{ JSON.stringify($json.publishedTo) }},\n  \"limitPerSource\": {{ $json.limitPerSource }},\n  \"timeoutMs\": 30000\n}",
         "options": {
           "timeout": 90000
         }

@@ -9,7 +9,7 @@
  * Setup:
  *   export APIFY_TOKEN="apify_api_..."        # macOS / Linux
  *   $env:APIFY_TOKEN="apify_api_..."          # Windows PowerShell
- *   Get a free token ($5/month free credits): https://console.apify.com/settings/integrations
+ *   Get an Apify token: https://console.apify.com/settings/integrations
  *
  * Examples:
  *   node examples/klonker-cli.mjs audit docs.apify.com --sample 0
@@ -19,8 +19,10 @@
  *   node examples/klonker-cli.mjs papers "retrieval augmented generation" --year-from 2024 --oa
  *   node examples/klonker-cli.mjs audit docs.apify.com --dry-run
  */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ENDPOINTS = {
+export const ENDPOINTS = {
   audit: {
     url: 'https://klonker--ai-readiness-auditor.apify.actor/api/run',
     maxBatch: 50,
@@ -48,6 +50,8 @@ const ENDPOINTS = {
   },
 };
 
+const RETRYABLE_STATUSES = new Set([429, 503]);
+
 function printHelp() {
   console.log(`Klonker Data Tools — Zero-Dependency CLI (Node 18+)
 
@@ -60,7 +64,7 @@ Commands:
   stack  <domain...>   ${ENDPOINTS.stack.desc}
                        Options: --no-rdap, --no-tls
   gov    [keyword]     ${ENDPOINTS.gov.desc}
-                       Options: --sources <csv>, --countries <ISO3 csv>, --tickers <csv>, --limit <1-50>
+                       Options: --sources <csv>, --countries <ISO3 csv>, --tickers <csv>, --limit <1-50>, --page <1-100>
   rdap   <name...>     ${ENDPOINTS.rdap.desc}
                        Options: --tlds <csv> (default com,io,ai,de,co,dev), --domains <csv>, --max <1-100>
   papers <query>       ${ENDPOINTS.papers.desc}
@@ -69,23 +73,35 @@ Commands:
 Global Options:
   --json '<payload>'   Send a raw JSON body directly to the selected command endpoint
   --timeout <ms>       HTTP timeout in ms (default 120000)
+  --retries <0-5>      Retries on transient HTTP 429/503 responses (default 3)
+  --jsonl              Stream compact JSONL lines (automatic for multi-batch runs)
   --compact            Output single-line JSON (useful for piping into jq)
   --dry-run            Print the request URL(s) and JSON payload(s) without calling Apify
   -h, --help           Show this help message
 
 Notes:
-  - Large domain lists passed to 'audit' (>50) or 'stack' (>100) are chunked automatically.
-  - Set APIFY_TOKEN in your environment ($5/mo free credits, $0 charged on errors).`);
+  - Large domain lists passed to 'audit' (>50) or 'stack' (>100) are chunked automatically and
+    streamed immediately as JSONL (one JSON line per completed batch) so paid results are never lost.
+  - Transient HTTP 429/503 responses are retried automatically; if a later batch still aborts,
+    stderr lists the exact remaining unprocessed domains so you can resume cleanly.
+  - Set APIFY_TOKEN in your environment ($0 charged on network errors or WAF blocks).`);
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const positionals = [];
   const flags = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') {
       flags.help = true;
-    } else if (arg === '--no-rdap' || arg === '--no-tls' || arg === '--oa' || arg === '--compact' || arg === '--dry-run') {
+    } else if (
+      arg === '--no-rdap' ||
+      arg === '--no-tls' ||
+      arg === '--oa' ||
+      arg === '--compact' ||
+      arg === '--jsonl' ||
+      arg === '--dry-run'
+    ) {
       flags[arg.slice(2)] = true;
     } else if (arg.startsWith('--')) {
       const key = arg.slice(2);
@@ -125,7 +141,7 @@ function chunkArray(items, size) {
   return chunks;
 }
 
-function buildPayloads(cmd, positionals, flags) {
+export function buildPayloads(cmd, positionals, flags) {
   if (flags.json !== undefined) {
     let parsed;
     try {
@@ -174,6 +190,9 @@ function buildPayloads(cmd, positionals, flags) {
       sources: flags.sources ? parseCsv(flags.sources) : ['eu_ted', 'sec_edgar', 'usaspending'],
       limitPerSource: flags.limit !== undefined ? parseIntFlag(flags.limit, 'limit', 1, 50) : 3,
     };
+    if (flags.page !== undefined) {
+      payload.page = parseIntFlag(flags.page, 'page', 1, 100);
+    }
     if (positionals.length > 0) payload.keyword = positionals.join(' ');
     if (flags.countries) payload.buyerCountries = parseCsv(flags.countries);
     if (flags.tickers) payload.secCiksOrTickers = parseCsv(flags.tickers);
@@ -215,28 +234,131 @@ function buildPayloads(cmd, positionals, flags) {
   throw new Error(`Unknown command "${cmd}". Run with --help to see available commands.`);
 }
 
-async function callEndpoint(url, payload, token, timeoutMs) {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const text = await res.text();
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    parsed = { rawBody: text.slice(0, 500) };
+function computeRetryDelayMs(retryAfterHeader, attempt) {
+  if (retryAfterHeader) {
+    const secs = Number(String(retryAfterHeader).trim());
+    if (Number.isFinite(secs) && secs > 0) {
+      return Math.min(Math.max(Math.round(secs * 1000), 250), 15000);
+    }
   }
-  if (!res.ok) {
+  return Math.min(1000 * 2 ** attempt, 10000);
+}
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function callEndpoint(url, payload, token, timeoutMs, options = {}) {
+  const maxRetries = options.maxRetries ?? 3;
+  const fetchFn = options.fetchFn ?? fetch;
+  const sleepFn = options.sleepFn ?? defaultSleep;
+  const onStderr = options.onStderr ?? ((msg) => console.error(msg));
+
+  let lastError = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const text = await res.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = { rawBody: text.slice(0, 500) };
+    }
+    if (res.ok) {
+      return parsed;
+    }
+
     const detail = parsed?.error?.message || parsed?.error || parsed?.message || res.statusText;
-    throw new Error(`HTTP ${res.status} from ${url}: ${detail}`);
+    lastError = new Error(`HTTP ${res.status} from ${url}: ${detail}`);
+
+    if (RETRYABLE_STATUSES.has(res.status) && attempt < maxRetries) {
+      const delayMs = computeRetryDelayMs(res.headers?.get?.('retry-after'), attempt);
+      onStderr(
+        `Transient HTTP ${res.status} (${detail}); retrying batch (attempt ${attempt + 1}/${maxRetries}) in ${delayMs}ms...`,
+      );
+      await sleepFn(delayMs);
+      continue;
+    }
+
+    throw lastError;
   }
-  return parsed;
+
+  throw lastError ?? new Error(`Request to ${url} failed`);
+}
+
+export async function runBatches({
+  url,
+  payloads,
+  token,
+  timeoutMs,
+  maxRetries = 3,
+  jsonl = false,
+  indent = 2,
+  fetchFn = fetch,
+  sleepFn = defaultSleep,
+  onStdout = (line) => console.log(line),
+  onStderr = (line) => console.error(line),
+}) {
+  const streamJsonl = jsonl || payloads.length > 1;
+
+  if (!streamJsonl && payloads.length === 1) {
+    const data = await callEndpoint(url, payloads[0], token, timeoutMs, {
+      maxRetries,
+      fetchFn,
+      sleepFn,
+      onStderr,
+    });
+    onStdout(JSON.stringify(data, null, indent));
+    return { completedBatches: 1, totalBatches: 1, remainingDomains: [] };
+  }
+
+  let completedBatches = 0;
+  for (let i = 0; i < payloads.length; i += 1) {
+    try {
+      const data = await callEndpoint(url, payloads[i], token, timeoutMs, {
+        maxRetries,
+        fetchFn,
+        sleepFn,
+        onStderr,
+      });
+      completedBatches += 1;
+      // Flush every paid batch immediately as compact JSONL so later failures never discard completed work
+      onStdout(
+        JSON.stringify({
+          batch: i + 1,
+          batchCount: payloads.length,
+          ...data,
+        }),
+      );
+    } catch (err) {
+      const remainingDomains = payloads
+        .slice(i)
+        .flatMap((p) => (Array.isArray(p.domains) ? p.domains : []));
+      onStderr(
+        `Batch ${i + 1}/${payloads.length} failed after retries: ${err.message}`,
+      );
+      onStderr(
+        `Already emitted ${completedBatches}/${payloads.length} completed batch(es) to stdout as JSONL.`,
+      );
+      if (remainingDomains.length > 0) {
+        onStderr(
+          `Remaining unprocessed domains (${remainingDomains.length}): ${JSON.stringify(remainingDomains)}`,
+        );
+      }
+      const abortErr = new Error(err.message);
+      abortErr.completedBatches = completedBatches;
+      abortErr.remainingDomains = remainingDomains;
+      throw abortErr;
+    }
+  }
+
+  return { completedBatches, totalBatches: payloads.length, remainingDomains: [] };
 }
 
 async function main() {
@@ -253,6 +375,7 @@ async function main() {
   }
 
   const timeoutMs = flags.timeout !== undefined ? parseIntFlag(flags.timeout, 'timeout', 5000, 300000) : 120000;
+  const maxRetries = flags.retries !== undefined ? parseIntFlag(flags.retries, 'retries', 0, 5) : 3;
   const payloads = buildPayloads(cmd, rest, flags);
   const indent = flags.compact ? 0 : 2;
 
@@ -263,32 +386,26 @@ async function main() {
 
   const token = (process.env.APIFY_TOKEN || '').trim();
   if (!token) {
-    throw new Error('Missing APIFY_TOKEN env var. Get a free token ($5/mo credits) at https://console.apify.com/settings/integrations');
+    throw new Error('Missing APIFY_TOKEN env var. Get an Apify token at https://console.apify.com/settings/integrations');
   }
 
-  if (payloads.length === 1) {
-    const data = await callEndpoint(endpoint.url, payloads[0], token, timeoutMs);
-    console.log(JSON.stringify(data, null, indent));
-    return;
-  }
-
-  // Merge multi-batch responses cleanly when >50 (audit) or >100 (stack) domains are passed
-  const mergedResults = [];
-  const mergedErrors = [];
-  for (let i = 0; i < payloads.length; i += 1) {
-    const data = await callEndpoint(endpoint.url, payloads[i], token, timeoutMs);
-    if (Array.isArray(data.results)) mergedResults.push(...data.results);
-    if (Array.isArray(data.errors)) mergedErrors.push(...data.errors);
-  }
-  console.log(JSON.stringify({
-    batchCount: payloads.length,
-    totalResults: mergedResults.length,
-    results: mergedResults,
-    errors: mergedErrors,
-  }, null, indent));
+  await runBatches({
+    url: endpoint.url,
+    payloads,
+    token,
+    timeoutMs,
+    maxRetries,
+    jsonl: Boolean(flags.jsonl),
+    indent,
+  });
 }
 
-main().catch((err) => {
-  console.error(`Error: ${err.message}`);
-  process.exit(1);
-});
+const isEntrypoint =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isEntrypoint) {
+  main().catch((err) => {
+    console.error(`Error: ${err.message}`);
+    process.exit(1);
+  });
+}

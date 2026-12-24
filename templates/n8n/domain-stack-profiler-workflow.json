@@ -233,7 +233,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ count: 0, enrichedDomains: [], errors: $json.errors || [] }) }}",
+        "responseBody": "={{ JSON.stringify({ status: $json.error ? 'upstream_error' : 'empty', count: 0, enrichedDomains: [], errors: $json.errors || ($json.error ? [typeof $json.error === 'string' ? $json.error : ($json.error.message || 'Upstream API error')] : []) }) }}",
         "options": {
           "responseCode": 200
         }

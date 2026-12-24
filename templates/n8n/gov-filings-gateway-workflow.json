@@ -195,13 +195,13 @@
     },
     {
       "parameters": {
-        "fieldToSplitOut": "records",
-        "options": {}
+        "mode": "runOnceForAllItems",
+        "jsCode": "const payload = $input.first()?.json || {};\nconst list = Array.isArray(payload.records) ? payload.records : [];\nreturn list.map((item) => ({ json: item }));"
       },
       "id": "split-records",
       "name": "Split Normalized Records",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         980,
         290

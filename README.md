@@ -12,7 +12,7 @@ Official public MCP manifests (`server.json`), Claude/Cursor configs, SDK exampl
 
 ## Live MCP Tools & Transparent Pricing
 
-All 5 servers run on Apify's **Pay-Per-Event (PPE)** model and work on Apify's **Free Plan (`$5/month` free credits, no credit card required)** — enough for roughly **370 to 2,500 free lookups every month** depending on the tool.
+All 5 servers run on Apify's **Pay-Per-Event (PPE)** model and work on Apify's **Free Plan (`$5/month` free credits, no credit card required)** — enough for roughly **370 to 2,500 free lookups every month** (`~370` on AI-Readiness at the default 5 sampled URLs/domain, `~830` with `maxSitemapUrlsToSample: 0`, up to `~2,500` on RDAP).
 
 | Icon | Tool & MCP Name | What It Saves You | Free Tier Price | Gold+ Tier Price\* | Direct Standby `/mcp` & Store |
 |---|---|---|---|---|---|
@@ -81,9 +81,9 @@ Works natively in **Cursor** (`.cursor/mcp.json`) and **Claude Code** (`.mcp.jso
 }
 ```
 
-### Claude Desktop (`mcp-remote` Bridge for Local Desktop Configs)
+### Claude Desktop (`mcp-remote` Bridge for Local `claude_desktop_config.json`)
 
-Older or local `claude_desktop_config.json` setups that do not accept Streamable HTTP `"url"` + `"headers"` directly can use `mcp-remote` — see [examples/claude-desktop.json](examples/claude-desktop.json):
+Local `claude_desktop_config.json` files require a `stdio` command (`mcp-remote` bridges to Streamable HTTP with headers; native HTTP URLs are only supported via Claude's web Connectors UI) — see [examples/claude-desktop.json](examples/claude-desktop.json):
 
 ```json
 {
@@ -123,9 +123,11 @@ If you want to expose only 1–2 tools to keep your LLM prompt context small, co
 
 ## Ready-to-Import n8n Workflow Templates (n8n Cloud & Self-Hosted)
 
-Zero `$env` variables — all 6 templates use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, graceful `onError: continueRegularOutput` handling, and Slack/Discord auto-adapting webhook payloads:
+Zero `$env` variables — all **8 templates** (3 multi-track flagship pipelines + 5 single-actor starters) use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, graceful `onError: continueRegularOutput` handling, and Slack/Discord auto-adapting webhook payloads:
 
-- **Flagship Dual-Actor Pipeline:** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification (Tech-Stack, Ad Pixels, DNS-TXT SaaS, DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest)
+- **Flagship Pipeline #1 (B2B Qualification + AI-Readiness):** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification (Tech-Stack, Ad Pixels, DNS-TXT SaaS, DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest)
+- **Flagship Pipeline #2 (Gov Procurement & SEC Filings Radar):** [templates/n8n/gov-procurement-sec-filings-radar.json](templates/n8n/gov-procurement-sec-filings-radar.json) — Dual-track EU TED + USASpending + SEC EDGAR Radar with CPV noise filtering, 3-day rolling window, top-5 urgent alerts & executive digest
+- **Flagship Pipeline #3 (AI & Biotech Open Research Radar):** [templates/n8n/weekly-ai-biotech-research-radar.json](templates/n8n/weekly-ai-biotech-research-radar.json) — Dual-track cross-source DOI deduplication across OpenAlex, Crossref, arXiv & Europe PMC with impact scoring & top-5 breakthrough alerts
 1. [templates/n8n/ai-readiness-auditor-workflow.json](templates/n8n/ai-readiness-auditor-workflow.json) — Weekly AI-Readiness, `llms.txt` & Broken-Link SEO Monitor
 2. [templates/n8n/domain-stack-profiler-workflow.json](templates/n8n/domain-stack-profiler-workflow.json) — Real-Time B2B Domain Tech-Stack, SPF/DMARC & SSL Enricher Webhook
 3. [templates/n8n/gov-filings-gateway-workflow.json](templates/n8n/gov-filings-gateway-workflow.json) — Daily EU TED v3, SEC EDGAR & USASpending Digest (3-day rolling window)

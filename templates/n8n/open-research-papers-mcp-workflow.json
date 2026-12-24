@@ -195,13 +195,13 @@
     },
     {
       "parameters": {
-        "fieldToSplitOut": "papers",
-        "options": {}
+        "mode": "runOnceForAllItems",
+        "jsCode": "const payload = $input.first()?.json || {};\nconst list = Array.isArray(payload.papers) ? payload.papers : [];\nreturn list.map((item) => ({ json: item }));"
       },
       "id": "split-papers",
       "name": "Split Deduplicated Papers",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         990,
         280
@@ -228,7 +228,7 @@
             },
             {
               "id": "is-high-citation",
-              "leftValue": "={{ Number($json.citationCount ?? 0) >= Number($('Configure Research Topic, Year Filter & Webhook').first().json.minCitations ?? 25) }}",
+              "leftValue": "={{ typeof $json.citationCount === 'number' && $json.citationCount >= Number($('Configure Research Topic, Year Filter & Webhook').first().json.minCitations ?? 25) }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",

@@ -290,7 +290,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ totalChecked: 0, availableDomains: [], expiringSoonDomains: [], domains: [], errors: $json.errors || [] }) }}",
+        "responseBody": "={{ JSON.stringify({ status: $json.error ? 'upstream_error' : 'empty', totalChecked: 0, availableDomains: [], expiringSoonDomains: [], domains: [], errors: $json.errors || ($json.error ? [typeof $json.error === 'string' ? $json.error : ($json.error.message || 'Upstream API error')] : []) }) }}",
         "options": {
           "responseCode": 200
         }
@@ -379,7 +379,7 @@
             {
               "id": "f10",
               "name": "dnssecSigned",
-              "value": "={{ $json.rdap?.dnssecSigned ?? false }}",
+              "value": "={{ $json.rdap?.dnssecSigned ?? null }}",
               "type": "boolean"
             },
             {

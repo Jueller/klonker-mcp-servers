@@ -1,0 +1,864 @@
+{
+  "name": "B2B EU TED, USASpending & SEC EDGAR Procurement & Filings Radar (Dual-Track Apify Standby)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis automated B2B market-intelligence and public-tender radar replaces expensive monthly procurement alert portals by orchestrating **two parallel tracks** on `klonker/gov-filings-gateway` (256 MB pure-HTTP Apify Standby, 100% Non-PII, zero scraping, keyless official APIs):\n\n1. **Validate & Guard Budget:** Validates ISO-3 buyer countries (`DEU`, `FRA`, `NLD`, `BEL`), CPV prefixes (`48*` software, `72*` IT services), and SEC tickers, builds rolling date windows, and stops with `$0` spent if config is invalid.\n2. **Parallel Dual-Track Fetching:** Queries **EU TED v3 + USASpending.gov** (public tenders & federal awards) in parallel with **SEC EDGAR** (`10-K` / `8-K` corporate filings for target accounts/competitors), using `onError: continueRegularOutput` so one slow government API never crashes the run.\n3. **Clean Real-World Quirks & Score 0–100:** Deduplicates by `(source, recordId)`, strips EU TED negative/zero undisclosed-amount sentinels (`amount <= 0`), filters out non-IT full-text tender noise via CPV prefixes (`48*`/`72*`) + title keywords, and scores every record 0–100 by contract value, deadline urgency, and filing type.\n4. **3-Way Priority Routing & Non-Stalling Executive Digest:** Sends instant Slack/Discord alerts for **Urgent Opportunities**, outputs flat CRM/Airtable/Notion rows for **Archive / CRM**, logs filtered noise/API errors cleanly, and compiles one independent **Executive Digest** in parallel (never stalls on empty Switch branches).\n\n### Setup (n8n Cloud & Self-Hosted — Zero Environment Variables)\n1. Create a free Apify account (`$5/month` free credit) and copy your Personal API Token (`Apify Console -> Settings -> Integrations`).\n2. Attach an **Apify API Token (Bearer)** (`httpBearerAuth`) credential to **both** HTTP Request nodes in Stage 2 (`Fetch EU TED & USASpending Procurement` and `Fetch SEC EDGAR 10-K & 8-K Filings`).\n3. Open **Configure Procurement Filters, Tickers & Webhooks** to set your target `keyword`, `buyerCountries`, `itCpvPrefixes`, `secCiksOrTickers`, `minTenderValueEur`, and optional Slack/Discord webhook URLs.\n4. Click **Test Workflow** (`Manual Test Trigger`) to inspect scored opportunities immediately, then activate the **Daily Procurement & Filings Schedule**.\n\n### Customization & Hard Spend-Cap (`maxTotalChargeUsd`)\n- Connect **Prepare CRM / Bid-Tracker Row** to HubSpot, Pipedrive, Airtable, Notion, or Postgres (use `recordKey` = `source:recordId` for idempotent upserts).\n- **Cost Control:** `limitPerSource` is capped at 25 in Stage 1 (`$0` billed on empty results or errors; ~$0.0045 Free / ~$0.0025 Gold+ per normalized record). For a hard per-run USD ceiling via Apify's Run-Sync API, append `?maxTotalChargeUsd=0.50` to `https://api.apify.com/v2/acts/klonker~gov-filings-gateway/run-sync-get-dataset-items?maxTotalChargeUsd=0.50 (note: Run-Sync returns a top-level array rather than { records })`, and set a monthly spending cap in `Apify Console -> Billing -> Limits`.",
+        "height": 840,
+        "width": 500,
+        "color": 3
+      },
+      "id": "sticky-overview",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Triggers, Filters & Budget Input Guard\nSupports instant manual testing or daily morning runs. Validates ISO-3 countries, SEC tickers, and `limitPerSource` caps before any API credit is spent.",
+        "height": 480,
+        "width": 940,
+        "color": 7
+      },
+      "id": "sticky-stage-1",
+      "name": "Stage 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Parallel Dual-Track Official Gov APIs (256 MB Standby)\nQueries **EU TED v3 + USASpending.gov** and **SEC EDGAR (10-K / 8-K)** in parallel through `klonker/gov-filings-gateway` (100% Non-PII, graceful error continuation).",
+        "height": 540,
+        "width": 660,
+        "color": 7
+      },
+      "id": "sticky-stage-2",
+      "name": "Stage 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Deduplicate, CPV Noise Filter & 0–100 Scoring\nMerges both tracks, removes EU TED `-1`/`0` amount sentinels, filters out non-IT full-text false positives via CPV prefixes (`48*`/`72*`), and classifies records into 3 priority tracks.",
+        "height": 380,
+        "width": 520,
+        "color": 7
+      },
+      "id": "sticky-stage-3",
+      "name": "Stage 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1740,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. 3-Way Priority Routing\n- **Top:** Instant Slack/Discord alert for Urgent High-Value Tenders & Key SEC Filings\n- **Middle:** Flat CRM / Bid-Tracker / Notion record for Archive\n- **Bottom:** Clean Log for Filtered Non-IT Noise or API Errors",
+        "height": 690,
+        "width": 960,
+        "color": 7
+      },
+      "id": "sticky-stage-4",
+      "name": "Stage 4 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        -110
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Non-Stalling Executive Radar Digest\nRuns independently in parallel from scored records (never stalls when a Switch branch is empty), summarizes EUR/USD volumes & source breakdown, and posts one clean Markdown brief.",
+        "height": 320,
+        "width": 960,
+        "color": 7
+      },
+      "id": "sticky-stage-5",
+      "name": "Stage 5 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Credential Setup Reminder\nAttach your **Apify API Token (Bearer)** credential on **both** blue HTTP Request nodes in Stage 2. Placeholder webhook URLs (`REPLACE/WITH/...`) are safely skipped during initial test runs.",
+        "height": 150,
+        "width": 440,
+        "color": 1
+      },
+      "id": "sticky-creds",
+      "name": "Credential Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1150,
+        560
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        110,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "trigger-daily",
+      "name": "Daily Procurement & Filings Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        110,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-kw",
+              "name": "keyword",
+              "value": "cybersecurity",
+              "type": "string"
+            },
+            {
+              "id": "cfg-countries",
+              "name": "buyerCountries",
+              "value": "={{ ['DEU', 'FRA', 'NLD', 'BEL'] }}",
+              "type": "array"
+            },
+            {
+              "id": "cfg-cpv",
+              "name": "itCpvPrefixes",
+              "value": "={{ ['48', '72'] }}",
+              "type": "array"
+            },
+            {
+              "id": "cfg-tickers",
+              "name": "secCiksOrTickers",
+              "value": "={{ ['NVDA', 'MSFT', 'PLTR', 'CRWD', 'ORCL'] }}",
+              "type": "array"
+            },
+            {
+              "id": "cfg-forms",
+              "name": "secFormTypes",
+              "value": "={{ ['10-K', '8-K'] }}",
+              "type": "array"
+            },
+            {
+              "id": "cfg-limit",
+              "name": "limitPerSource",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "cfg-min-eur",
+              "name": "minTenderValueEur",
+              "value": 250000,
+              "type": "number"
+            },
+            {
+              "id": "cfg-urgent-days",
+              "name": "urgentDeadlineDays",
+              "value": 45,
+              "type": "number"
+            },
+            {
+              "id": "cfg-urgent-score",
+              "name": "urgentScoreThreshold",
+              "value": 55,
+              "type": "number"
+            },
+            {
+              "id": "cfg-urgent-wh",
+              "name": "urgentAlertWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/URGENT_RADAR_WEBHOOK",
+              "type": "string"
+            },
+            {
+              "id": "cfg-digest-wh",
+              "name": "digestWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/DIGEST_WEBHOOK",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Configure Procurement Filters, Tickers & Webhooks",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $input.first().json || {};\nconst toNum = (val, fallback) => {\n  if (val === null || val === undefined || typeof val === 'boolean') return fallback;\n  if (typeof val === 'string' && val.trim() === '') return fallback;\n  const n = Number(val);\n  return Number.isFinite(n) ? n : fallback;\n};\n\nconst keyword = String(cfg.keyword || '').trim().slice(0, 120);\nconst rawCountries = Array.isArray(cfg.buyerCountries) ? cfg.buyerCountries : [];\nconst buyerCountries = [...new Set(\n  rawCountries\n    .map((c) => String(c || '').trim().toUpperCase())\n    .filter((c) => /^[A-Z]{3}$/.test(c))\n)].slice(0, 20);\n\nconst rawCpv = Array.isArray(cfg.itCpvPrefixes) ? cfg.itCpvPrefixes : [];\nconst itCpvPrefixes = [...new Set(\n  rawCpv\n    .map((p) => String(p || '').replace(/[^0-9]/g, ''))\n    .filter((p) => p.length >= 2 && p.length <= 8)\n)];\n\nconst rawTickers = Array.isArray(cfg.secCiksOrTickers) ? cfg.secCiksOrTickers : [];\nconst secCiksOrTickers = [...new Set(\n  rawTickers\n    .map((t) => String(t || '').trim().toUpperCase())\n    .filter((t) => /^[A-Z0-9.-]{1,20}$/.test(t))\n)].slice(0, 10);\n\nconst rawForms = Array.isArray(cfg.secFormTypes) ? cfg.secFormTypes : ['10-K', '8-K'];\nconst secFormTypes = [...new Set(\n  rawForms.map((f) => String(f || '').trim().toUpperCase()).filter(Boolean)\n)].slice(0, 10);\n\nconst limitPerSource = Math.max(1, Math.min(25, Math.trunc(toNum(cfg.limitPerSource, 10))));\nconst minTenderValueEur = Math.max(0, toNum(cfg.minTenderValueEur, 250000));\nconst urgentDeadlineDays = Math.max(1, Math.min(180, Math.trunc(toNum(cfg.urgentDeadlineDays, 45))));\nconst urgentScoreThreshold = Math.max(0, Math.min(100, toNum(cfg.urgentScoreThreshold, 55)));\n\nconst now = new Date();\nconst isoDaysAgo = (days) => new Date(now.getTime() - days * 86400000).toISOString().slice(0, 10);\nconst publishedFromTed = isoDaysAgo(3);\nconst publishedTo = now.toISOString().slice(0, 10);\n\nconst hasProcurementConfig = keyword.length >= 2 || buyerCountries.length > 0;\nconst hasSecConfig = secCiksOrTickers.length > 0;\nconst isValid = hasProcurementConfig || hasSecConfig;\n\nconst validationErrors = [];\nif (!isValid) validationErrors.push('Provide at least a keyword/buyerCountries or secCiksOrTickers.');\n\nreturn [{\n  json: {\n    isValid,\n    validationErrors,\n    keyword,\n    buyerCountries,\n    itCpvPrefixes,\n    secCiksOrTickers,\n    secFormTypes: secFormTypes.length ? secFormTypes : ['10-K', '8-K'],\n    limitPerSource,\n    minTenderValueEur,\n    urgentDeadlineDays,\n    urgentScoreThreshold,\n    publishedFromTed,\n    publishedTo,\n    urgentAlertWebhookUrl: String(cfg.urgentAlertWebhookUrl || '').trim(),\n    digestWebhookUrl: String(cfg.digestWebhookUrl || '').trim(),\n  },\n}];"
+      },
+      "id": "code-validate",
+      "name": "Validate Config & Build Date Windows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        570,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-valid",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-valid-config",
+      "name": "Has Valid Radar Config?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        790,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-status",
+              "name": "status",
+              "value": "skipped_invalid_config",
+              "type": "string"
+            },
+            {
+              "id": "err-msg",
+              "name": "message",
+              "value": "No valid procurement filters or SEC tickers configured. Zero Apify credits spent.",
+              "type": "string"
+            },
+            {
+              "id": "err-list",
+              "name": "validationErrors",
+              "value": "={{ $json.validationErrors }}",
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "id": "set-invalid-stop",
+      "name": "Stop Safely (No Credits Spent)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        790,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--gov-filings-gateway.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"sources\": [\"eu_ted\", \"usaspending\"],\n  \"keyword\": {{ JSON.stringify($json.keyword) }},\n  \"buyerCountries\": {{ JSON.stringify($json.buyerCountries) }},\n  \"publishedFrom\": {{ JSON.stringify($json.publishedFromTed) }},\n  \"publishedTo\": {{ JSON.stringify($json.publishedTo) }},\n  \"limitPerSource\": {{ $json.limitPerSource }},\n  \"timeoutMs\": 30000\n}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "http-procurement",
+      "name": "Fetch EU TED & USASpending Procurement",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        150
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--gov-filings-gateway.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"sources\": [\"sec_edgar\"],\n  \"secCiksOrTickers\": {{ JSON.stringify($json.secCiksOrTickers) }},\n  \"secFormTypes\": {{ JSON.stringify($json.secFormTypes) }},\n  \"limitPerSource\": {{ $json.limitPerSource }},\n  \"timeoutMs\": 30000\n}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "http-sec-edgar",
+      "name": "Fetch SEC EDGAR 10-K & 8-K Filings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        380
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "merge-gov-tracks",
+      "name": "Wait & Combine Procurement + SEC Responses",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1790,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Validate Config & Build Date Windows').first().json;\nconst payloads = $input.all().map((i) => i.json || {});\nconst nowMs = Date.now();\n\nconst seen = new Set();\nconst out = [];\nconst upstreamErrors = [];\n\nfor (const p of payloads) {\n  if (p.sourceStats && typeof p.sourceStats === 'object') {\n    for (const [src, st] of Object.entries(p.sourceStats)) {\n      if (st && st.error) upstreamErrors.push(`${src}: ${st.error}`);\n    }\n  }\n  if (!Array.isArray(p.records)) {\n    const errMsg = p.error\n      ? (typeof p.error === 'string' ? p.error : (p.error.message || p.error.description || 'Upstream API error'))\n      : 'Missing records array from upstream Standby endpoint';\n    upstreamErrors.push(errMsg);\n    continue;\n  }\n\n  for (const r of p.records) {\n    const recordKey = `${r.source}:${r.recordId}`;\n    if (seen.has(recordKey)) continue;\n    seen.add(recordKey);\n\n    // Sanitize EU TED negative/zero undisclosed-amount sentinels (-1 or 0)\n    const safeSource = String(r.source || 'unknown');\n    const safeTitle = String(r.title || 'Untitled');\n    const rawAmount = typeof r.amount === 'number' && Number.isFinite(r.amount) ? r.amount : null;\n    const cleanAmount = rawAmount !== null && rawAmount > 0 ? rawAmount : null;\n    const currency = cleanAmount !== null ? (r.currency || null) : null;\n\n    const cpvCodes = Array.isArray(r.classifications) ? r.classifications.map(String) : [];\n    const titleLower = String(r.title || '').toLowerCase();\n    const kwLower = String(cfg.keyword || '').toLowerCase();\n\n    // Filter non-IT full-text false positives on EU TED when CPV prefixes are configured\n    let cpvMatched = true;\n    if (r.source === 'eu_ted' && Array.isArray(cfg.itCpvPrefixes) && cfg.itCpvPrefixes.length > 0) {\n      const hasItCpv = cpvCodes.some((c) => cfg.itCpvPrefixes.some((pref) => c.startsWith(pref)));\n      const hasTitleKw = kwLower.length >= 2 && titleLower.includes(kwLower);\n      cpvMatched = hasItCpv || hasTitleKw;\n    }\n\n    let daysUntilDeadline = null;\n    if (r.deadlineDate && /^\\d{4}-\\d{2}-\\d{2}/.test(r.deadlineDate)) {\n      const dlMs = Date.parse(`${r.deadlineDate.slice(0, 10)}T23:59:59Z`);\n      if (Number.isFinite(dlMs)) {\n        daysUntilDeadline = Math.ceil((dlMs - nowMs) / 86400000);\n      }\n    }\n\n    let score = 0;\n    const reasons = [];\n\n    if (r.source === 'eu_ted') {\n      if (!cpvMatched) {\n        out.push({\n          json: {\n            recordKey,\n            route: 'noise_or_error',\n            opportunityScore: 0,\n            source: safeSource,\n            recordType: r.recordType,\n            recordId: r.recordId,\n            jurisdiction: r.jurisdiction,\n            title: safeTitle,\n            organizationName: r.organizationName || 'Unknown Authority',\n            recipientName: r.recipientName || '',\n            publishedDate: r.publishedDate || '',\n            deadlineDate: r.deadlineDate || '',\n            daysUntilDeadline,\n            amount: cleanAmount,\n            currency: currency || '',\n            classifications: cpvCodes,\n            officialUrl: r.officialUrl,\n            reasons: ['Filtered non-IT full-text match (outside target CPV prefixes and title keyword)'],\n            alertText: '',\n            urgentAlertWebhookUrl: cfg.urgentAlertWebhookUrl,\n          },\n        });\n        continue;\n      }\n      score += 25;\n      reasons.push('Matched EU TED IT/CPV criteria');\n      if (r.metadata?.formType === 'competition') {\n        score += 20;\n        reasons.push('Active open competition');\n      }\n      if (daysUntilDeadline !== null && daysUntilDeadline >= 0 && daysUntilDeadline <= cfg.urgentDeadlineDays) {\n        score += 25;\n        reasons.push(`Deadline in ${daysUntilDeadline} day(s) (${r.deadlineDate})`);\n      }\n      if (cleanAmount !== null && cleanAmount >= cfg.minTenderValueEur) {\n        score += 30;\n        reasons.push(`High contract value: ${cleanAmount.toLocaleString('en-US')} ${currency || 'EUR'}`);\n      }\n    } else if (r.source === 'usaspending') {\n      score += 25;\n      reasons.push('US Federal award');\n      if (cleanAmount !== null && cleanAmount >= 10000000) {\n        score += 35;\n        reasons.push(`Major federal award >= $10M ($${cleanAmount.toLocaleString('en-US')})`);\n      } else if (cleanAmount !== null && cleanAmount >= 1000000) {\n        score += 20;\n        reasons.push(`Federal award >= $1M ($${cleanAmount.toLocaleString('en-US')})`);\n      }\n    } else if (r.source === 'sec_edgar') {\n      const form = String(r.metadata?.form || '').toUpperCase();\n      score += form === '10-K' ? 45 : 30;\n      reasons.push(`SEC Form ${form || 'Filing'} (${r.metadata?.ticker || r.organizationName})`);\n      if (r.publishedDate && /^\\d{4}-\\d{2}-\\d{2}/.test(r.publishedDate)) {\n        const ageDays = Math.floor((nowMs - Date.parse(`${String(r.publishedDate).slice(0, 10)}T00:00:00Z`)) / 86400000);\n        if (Number.isFinite(ageDays) && ageDays <= 14) {\n          score += 25;\n          reasons.push(`Filed within last ${Math.max(0, ageDays)} day(s)`);\n        }\n      }\n    }\n\n    const opportunityScore = Math.min(100, score);\n    const route = opportunityScore >= cfg.urgentScoreThreshold ? 'urgent_opportunity' : 'archive_crm';\n    const valLabel = cleanAmount !== null ? `${cleanAmount.toLocaleString('en-US')} ${currency || ''}`.trim() : 'Undisclosed';\n    const dlLabel = r.deadlineDate ? ` | Deadline: ${r.deadlineDate}` : '';\n    const alertText = [\n      `URGENT GOV/SEC SIGNAL [${safeSource.toUpperCase()} | ${r.jurisdiction}] (Score: ${opportunityScore}/100)`,\n      `${r.organizationName || 'Authority'}: ${safeTitle}`,\n      `Value: ${valLabel}${dlLabel}`,\n      `Why: ${reasons.join('; ')}`,\n      `Link: ${r.officialUrl}`,\n    ].join('\\n');\n\n    out.push({\n      json: {\n        recordKey,\n        route,\n        opportunityScore,\n        source: r.source,\n        recordType: r.recordType,\n        recordId: r.recordId,\n        jurisdiction: r.jurisdiction,\n        title: r.title,\n        organizationName: r.organizationName || 'Unknown Authority',\n        recipientName: r.recipientName || '',\n        publishedDate: r.publishedDate || '',\n        deadlineDate: r.deadlineDate || '',\n        daysUntilDeadline,\n        amount: cleanAmount,\n        currency: currency || '',\n        classifications: cpvCodes,\n        officialUrl: r.officialUrl,\n        reasons,\n        alertText,\n        upstreamErrors,\n        urgentAlertWebhookUrl: cfg.urgentAlertWebhookUrl,\n      },\n    });\n  }\n}\n\nif (out.length === 0) {\n  out.push({\n    json: {\n      recordKey: 'system:no_records',\n      route: 'noise_or_error',\n      opportunityScore: 0,\n      source: 'system',\n      recordType: 'status',\n      recordId: 'empty',\n      jurisdiction: 'ALL',\n      title: upstreamErrors.length ? 'Upstream API errors encountered' : 'No matching records in current window ($0 billed)',\n      organizationName: 'Gov Filings Radar',\n      recipientName: '',\n      publishedDate: cfg.publishedTo,\n      deadlineDate: '',\n      daysUntilDeadline: null,\n      amount: null,\n      currency: '',\n      classifications: [],\n      officialUrl: 'https://apify.com/klonker/gov-filings-gateway',\n      reasons: upstreamErrors.length ? upstreamErrors : ['Zero records matched filters'],\n      alertText: '',\n      urgentAlertWebhookUrl: cfg.urgentAlertWebhookUrl,\n    },\n  });\n}\n\n// Cap instant urgent alerts to top 5 per run to avoid Slack/Discord HTTP 429 floods\nlet urgentSent = 0;\nout.sort((a, b) => (b.json.opportunityScore || 0) - (a.json.opportunityScore || 0));\nfor (const item of out) {\n  if (item.json.route === 'urgent_opportunity') {\n    urgentSent += 1;\n    if (urgentSent > 5) item.json.route = 'archive_crm';\n  }\n}\nreturn out;"
+      },
+      "id": "code-dedup-score",
+      "name": "Deduplicate, Filter CPV Noise & Score Opportunities",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-urgent",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "urgent_opportunity",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Urgent Opportunity"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-archive",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "archive_crm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Archive / CRM"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-noise",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "noise_or_error",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Filtered / Error Log"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "switch-priority",
+      "name": "Route By Priority & Record Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2360,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-urgent-wh",
+              "leftValue": "={{ $json.urgentAlertWebhookUrl.startsWith('https://') && !$json.urgentAlertWebhookUrl.includes('REPLACE/WITH/') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-urgent-webhook",
+      "name": "Is Urgent Alert Webhook Set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2660,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.urgentAlertWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.urgentAlertWebhookUrl.toLowerCase().includes('discord.com/api/webhooks/') || $json.urgentAlertWebhookUrl.toLowerCase().includes('discordapp.com/api/webhooks/') ? { content: $json.alertText.length > 1950 ? $json.alertText.slice(0, 1947) + '...' : $json.alertText } : { text: $json.alertText }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "http-send-urgent",
+      "name": "Send Instant Urgent Opportunity Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2960,
+        70
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "crm-stage",
+              "name": "pipelineStage",
+              "value": "backlog_monitoring",
+              "type": "string"
+            },
+            {
+              "id": "crm-reason",
+              "name": "scoringSummary",
+              "value": "={{ ($json.reasons || []).join(' | ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "set-crm-row",
+      "name": "Prepare CRM / Bid-Tracker Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "log-stage",
+              "name": "pipelineStage",
+              "value": "filtered_or_error",
+              "type": "string"
+            },
+            {
+              "id": "log-note",
+              "name": "logNote",
+              "value": "={{ ($json.reasons || []).join('; ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "set-error-log",
+      "name": "Log Filtered Noise or API Errors",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((i) => i.json || {});\nconst cfg = $('Validate Config & Build Date Windows').first().json;\n\nconst urgent = rows.filter((r) => r.route === 'urgent_opportunity');\nconst archived = rows.filter((r) => r.route === 'archive_crm');\nconst filtered = rows.filter((r) => r.route === 'noise_or_error');\nconst valid = [...urgent, ...archived];\nconst allUpstreamErrors = [...new Set(rows.flatMap((r) => Array.isArray(r.upstreamErrors) ? r.upstreamErrors : []))];\n\nconst sumByCurrency = {};\nconst bySource = { eu_ted: 0, usaspending: 0, sec_edgar: 0 };\nfor (const r of valid) {\n  if (r.source in bySource) bySource[r.source] += 1;\n  if (typeof r.amount === 'number' && r.amount > 0) {\n    const cur = r.currency || 'USD';\n    sumByCurrency[cur] = (sumByCurrency[cur] || 0) + r.amount;\n  }\n}\n\nconst volumeStr = Object.entries(sumByCurrency)\n  .map(([cur, amt]) => `${Math.round(amt).toLocaleString('en-US')} ${cur}`)\n  .join(' | ') || 'No disclosed contract amounts';\n\nconst topLines = [...urgent]\n  .sort((a, b) => (b.opportunityScore || 0) - (a.opportunityScore || 0))\n  .slice(0, 8)\n  .map((r) => `- [${String(r.source || 'unknown').toUpperCase()} | ${r.jurisdiction || 'N/A'}] ${r.organizationName || 'Authority'}: ${String(r.title || 'Untitled').slice(0, 110)} (Score ${r.opportunityScore}/100) ${r.officialUrl || ''}`);\n\nconst digestLines = [\n  `B2B Procurement & SEC Filings Radar Digest (Keyword: \"${cfg.keyword || 'ALL'}\")`,\n  `- Qualified Records: ${valid.length} (Urgent: ${urgent.length}, Archive/CRM: ${archived.length}, Filtered/Error: ${filtered.length})`,\n  `- By Source: EU TED: ${bySource.eu_ted} | USASpending: ${bySource.usaspending} | SEC EDGAR: ${bySource.sec_edgar}`,\n  `- Disclosed Pipeline Volume: ${volumeStr}`,\n];\nif (allUpstreamErrors.length) digestLines.push(`- Upstream Warnings (${allUpstreamErrors.length}): ${allUpstreamErrors.slice(0, 3).join(' | ')}`);\ndigestLines.push(\n  topLines.length ? `\\nTop Urgent Signals:\\n${topLines.join('\\n')}` : `\\nNo signals exceeded the urgent threshold (${cfg.urgentScoreThreshold}/100) in this run.`\n);\n\nreturn [{\n  json: {\n    totalProcessed: rows.length,\n    urgentCount: urgent.length,\n    archiveCount: archived.length,\n    filteredOrErrorCount: filtered.length,\n    upstreamErrorCount: allUpstreamErrors.length,\n    upstreamErrors: allUpstreamErrors,\n    bySource,\n    sumByCurrency,\n    digestWebhookUrl: cfg.digestWebhookUrl,\n    digestMarkdown: digestLines.join('\\n'),\n  },\n}];"
+      },
+      "id": "code-executive-digest",
+      "name": "Compile Executive Procurement & Filings Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-digest-wh",
+              "leftValue": "={{ $json.digestWebhookUrl.startsWith('https://') && !$json.digestWebhookUrl.includes('REPLACE/WITH/') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-digest-webhook",
+      "name": "Is Digest Webhook Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.digestWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.digestWebhookUrl.toLowerCase().includes('discord.com/api/webhooks/') || $json.digestWebhookUrl.toLowerCase().includes('discordapp.com/api/webhooks/') ? { content: $json.digestMarkdown.length > 1950 ? $json.digestMarkdown.slice(0, 1947) + '...' : $json.digestMarkdown } : { text: $json.digestMarkdown }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "http-send-digest",
+      "name": "Send Executive Procurement Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3020,
+        760
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Procurement Filters, Tickers & Webhooks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Procurement & Filings Schedule": {
+      "main": [
+        [
+          {
+            "node": "Configure Procurement Filters, Tickers & Webhooks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Procurement Filters, Tickers & Webhooks": {
+      "main": [
+        [
+          {
+            "node": "Validate Config & Build Date Windows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Config & Build Date Windows": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Radar Config?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Radar Config?": {
+      "main": [
+        [
+          {
+            "node": "Fetch EU TED & USASpending Procurement",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch SEC EDGAR 10-K & 8-K Filings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop Safely (No Credits Spent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch EU TED & USASpending Procurement": {
+      "main": [
+        [
+          {
+            "node": "Wait & Combine Procurement + SEC Responses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SEC EDGAR 10-K & 8-K Filings": {
+      "main": [
+        [
+          {
+            "node": "Wait & Combine Procurement + SEC Responses",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait & Combine Procurement + SEC Responses": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate, Filter CPV Noise & Score Opportunities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate, Filter CPV Noise & Score Opportunities": {
+      "main": [
+        [
+          {
+            "node": "Route By Priority & Record Type",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Compile Executive Procurement & Filings Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route By Priority & Record Type": {
+      "main": [
+        [
+          {
+            "node": "Is Urgent Alert Webhook Set?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare CRM / Bid-Tracker Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Filtered Noise or API Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Urgent Alert Webhook Set?": {
+      "main": [
+        [
+          {
+            "node": "Send Instant Urgent Opportunity Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Compile Executive Procurement & Filings Digest": {
+      "main": [
+        [
+          {
+            "node": "Is Digest Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Digest Webhook Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Executive Procurement Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,870 @@
+{
+  "name": "Weekly Open-Access AI & Biotech Research Radar (Dual-Track OpenAlex, Crossref, arXiv & PubMed)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis automated R&D and literature-monitoring pipeline tracks **two research domains in parallel** (AI + Biotech) across **4 official free scientific APIs** (OpenAlex, Crossref, arXiv, and Europe PMC / PubMed) via `klonker/open-research-papers-mcp` (256 MB pure-HTTP Apify Standby, 0 Google Scholar scraping, zero contact PII, publisher TDM paywall gateways filtered out):\n\n1. **Validate Topics & Budget Guard:** Cleans both queries, validates year bounds and source arrays, caps `limitPerSource` and `maxTotalPapersPerTrack` to prevent runaway token/API spend, and stops cleanly (`$0` billed) if no valid query is provided.\n2. **Parallel Dual-Track 4-API Search:** Queries the **AI Track** and **Biotech Track** simultaneously (`onError: continueRegularOutput`) so an upstream timeout on one source (such as arXiv HTTP 429s) never aborts your weekly radar.\n3. **Cross-Track DOI Deduplication & Impact Scoring (0–100):** Deduplicates papers across both tracks by normalized DOI or folded title (flagging interdisciplinary AI+Biotech hits!), verifies clean direct open-access PDFs, and scores every paper 0–100 based on citations, multi-source confirmation, direct PDF availability, and recency.\n4. **3-Way Priority Routing & Non-Stalling Executive Digest:** Pushes instant alerts for **Breakthrough OA Papers**, prepares flat rows for **Notion / Airtable / Literature Matrix**, logs emerging watchlist items or upstream errors cleanly, and compiles one independent **Weekly Research Digest** in parallel (never stalls on empty Switch branches).\n\n### Setup (n8n Cloud & Self-Hosted — Zero Environment Variables)\n1. Create a free Apify account (`$5/month` free credit) and copy your Personal API Token (`Apify Console -> Settings -> Integrations`).\n2. Attach an **Apify API Token (Bearer)** (`httpBearerAuth`) credential to **both** HTTP Request nodes in Stage 2 (`Search AI Open-Access Papers (4 APIs)` and `Search Biotech Open-Access Papers (4 APIs)`).\n3. Open **Configure AI & Biotech Topics, Thresholds & Webhooks** to customize `aiQuery`, `biotechQuery`, `yearFrom`, `openAccessOnly`, `breakthroughScoreThreshold` (default `60`), and optional Slack/Discord webhook URLs.\n4. Click **Test Workflow** (`Manual Test Trigger`) to preview scored papers right away, then activate the **Weekly Research Radar Schedule**.\n\n### Customization & Hard Spend-Cap (`maxTotalChargeUsd`)\n- Connect **Prepare Literature Matrix / Notion Row** to Notion, Airtable, Zotero/BibTeX webhook, or Google Sheets (use `dedupKey` for duplicate-free upserts).\n- **Cost Control:** Each track is capped at `maxTotalPapersPerTrack <= 40` in Stage 1 (`$0.003` Free -> `$0.0015` Gold+ per deduplicated paper; `$0` on empty/error). For a hard per-run USD ceiling via Apify's Run-Sync API, append `?maxTotalChargeUsd=0.50` to `https://api.apify.com/v2/acts/klonker~open-research-papers-mcp/run-sync-get-dataset-items?maxTotalChargeUsd=0.50 (note: Run-Sync returns a top-level array rather than { papers })`, and configure monthly caps in `Apify Console -> Billing -> Limits`.",
+        "height": 840,
+        "width": 500,
+        "color": 3
+      },
+      "id": "sticky-overview",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Triggers, Research Topics & Spend Guard\nSupports instant manual testing or weekly scheduled runs. Normalizes topics, year bounds, and paper caps before spending any credits.",
+        "height": 480,
+        "width": 940,
+        "color": 7
+      },
+      "id": "sticky-stage-1",
+      "name": "Stage 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Parallel AI + Biotech 4-API Queries (256 MB Standby)\nQueries **OpenAlex + Crossref + arXiv + Europe PMC** simultaneously for both tracks with automatic TDM-gateway filtering and graceful error handling (`continueRegularOutput`).",
+        "height": 540,
+        "width": 660,
+        "color": 7
+      },
+      "id": "sticky-stage-2",
+      "name": "Stage 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Cross-Track DOI Dedup & 0–100 Impact Scoring\nWaits for both tracks, deduplicates interdisciplinary AI+Biotech overlaps by DOI/title, scores impact (citations, OA PDF, multi-source confirmation, recency), and assigns 3 priority routes.",
+        "height": 380,
+        "width": 520,
+        "color": 7
+      },
+      "id": "sticky-stage-3",
+      "name": "Stage 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1740,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. 3-Way Priority Routing\n- **Top:** Instant Slack/Discord alert for Breakthrough Open-Access Papers\n- **Middle:** Flat Notion / Airtable / Sheets Literature Matrix Row\n- **Bottom:** Watchlist & Upstream Source Error Log",
+        "height": 690,
+        "width": 960,
+        "color": 7
+      },
+      "id": "sticky-stage-4",
+      "name": "Stage 4 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        -110
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Non-Stalling Executive Research Digest\nRuns independently in parallel from scored papers (never stalls on empty Switch branches), summarizes AI vs. Biotech counts, OA PDF %, and top breakthroughs into one weekly Markdown brief.",
+        "height": 320,
+        "width": 960,
+        "color": 7
+      },
+      "id": "sticky-stage-5",
+      "name": "Stage 5 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Credential Setup Reminder\nAttach your **Apify API Token (Bearer)** credential on **both** blue HTTP Request nodes in Stage 2. Placeholder webhook URLs (`REPLACE/WITH/...`) are safely skipped during initial test runs.",
+        "height": 150,
+        "width": 440,
+        "color": 1
+      },
+      "id": "sticky-creds",
+      "name": "Credential Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1150,
+        560
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        110,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "trigger-weekly",
+      "name": "Weekly Research Radar Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        110,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-ai",
+              "name": "aiQuery",
+              "value": "retrieval augmented generation",
+              "type": "string"
+            },
+            {
+              "id": "cfg-bio",
+              "name": "biotechQuery",
+              "value": "crispr base editing",
+              "type": "string"
+            },
+            {
+              "id": "cfg-sources",
+              "name": "sources",
+              "value": "={{ ['openalex', 'crossref', 'arxiv', 'europe_pmc'] }}",
+              "type": "array"
+            },
+            {
+              "id": "cfg-year",
+              "name": "yearFrom",
+              "value": "={{ $now.minus({ years: 1 }).year }}",
+              "type": "number"
+            },
+            {
+              "id": "cfg-oa",
+              "name": "openAccessOnly",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-sort",
+              "name": "sortBy",
+              "value": "citations_desc",
+              "type": "string"
+            },
+            {
+              "id": "cfg-limit",
+              "name": "limitPerSource",
+              "value": 8,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max",
+              "name": "maxTotalPapersPerTrack",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "cfg-thresh",
+              "name": "breakthroughScoreThreshold",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "cfg-bt-wh",
+              "name": "breakthroughWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/BREAKTHROUGH_WEBHOOK",
+              "type": "string"
+            },
+            {
+              "id": "cfg-digest-wh",
+              "name": "digestWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/DIGEST_WEBHOOK",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Configure AI & Biotech Topics, Thresholds & Webhooks",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $input.first().json || {};\nconst toNum = (val, fallback) => {\n  if (val === null || val === undefined || typeof val === 'boolean') return fallback;\n  if (typeof val === 'string' && val.trim() === '') return fallback;\n  const n = Number(val);\n  return Number.isFinite(n) ? n : fallback;\n};\n\nconst allowedSources = new Set(['openalex', 'crossref', 'arxiv', 'europe_pmc']);\nconst allowedSorts = new Set(['relevance', 'citations_desc', 'newest']);\n\nconst aiQuery = String(cfg.aiQuery || '').trim().slice(0, 200);\nconst biotechQuery = String(cfg.biotechQuery || '').trim().slice(0, 200);\nconst rawSources = Array.isArray(cfg.sources) ? cfg.sources : ['openalex', 'crossref', 'arxiv', 'europe_pmc'];\nconst sources = [...new Set(rawSources.map((s) => String(s || '').trim().toLowerCase()).filter((s) => allowedSources.has(s)))];\n\nconst currentYear = new Date().getUTCFullYear();\nconst yearFrom = Math.max(1990, Math.min(currentYear, Math.trunc(toNum(cfg.yearFrom, currentYear - 1))));\nconst sortRaw = String(cfg.sortBy || 'citations_desc').trim().toLowerCase();\nconst sortBy = allowedSorts.has(sortRaw) ? sortRaw : 'citations_desc';\nconst openAccessOnly = cfg.openAccessOnly !== false;\nconst limitPerSource = Math.max(1, Math.min(15, Math.trunc(toNum(cfg.limitPerSource, 8))));\nconst maxTotalPapersPerTrack = Math.max(1, Math.min(40, Math.trunc(toNum(cfg.maxTotalPapersPerTrack, 20))));\nconst breakthroughScoreThreshold = Math.max(0, Math.min(100, toNum(cfg.breakthroughScoreThreshold, 60)));\n\nconst validationErrors = [];\nif (aiQuery.length < 2) validationErrors.push('aiQuery must be at least 2 characters.');\nif (biotechQuery.length < 2) validationErrors.push('biotechQuery must be at least 2 characters.');\nif (sources.length === 0) validationErrors.push('At least one valid research source is required.');\n\nreturn [{\n  json: {\n    isValid: validationErrors.length === 0,\n    validationErrors,\n    aiQuery,\n    biotechQuery,\n    sources: sources.length ? sources : ['openalex', 'crossref', 'arxiv', 'europe_pmc'],\n    yearFrom,\n    openAccessOnly,\n    sortBy,\n    limitPerSource,\n    maxTotalPapersPerTrack,\n    breakthroughScoreThreshold,\n    breakthroughWebhookUrl: String(cfg.breakthroughWebhookUrl || '').trim(),\n    digestWebhookUrl: String(cfg.digestWebhookUrl || '').trim(),\n  },\n}];"
+      },
+      "id": "code-validate",
+      "name": "Validate Topics, Year Window & Spend Guards",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        570,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-valid",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-valid-topics",
+      "name": "Has Valid Research Config?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        790,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-status",
+              "name": "status",
+              "value": "skipped_invalid_topics",
+              "type": "string"
+            },
+            {
+              "id": "err-msg",
+              "name": "message",
+              "value": "Invalid research topic configuration. Zero Apify credits spent.",
+              "type": "string"
+            },
+            {
+              "id": "err-list",
+              "name": "validationErrors",
+              "value": "={{ $json.validationErrors }}",
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "id": "set-invalid-stop",
+      "name": "Stop Safely (No Credits Spent)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        790,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--open-research-papers-mcp.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": {{ JSON.stringify($json.aiQuery) }},\n  \"sources\": {{ JSON.stringify($json.sources) }},\n  \"yearFrom\": {{ $json.yearFrom }},\n  \"openAccessOnly\": {{ $json.openAccessOnly }},\n  \"sortBy\": {{ JSON.stringify($json.sortBy) }},\n  \"limitPerSource\": {{ $json.limitPerSource }},\n  \"maxTotalPapers\": {{ $json.maxTotalPapersPerTrack }},\n  \"timeoutMs\": 30000\n}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "http-ai-track",
+      "name": "Search AI Open-Access Papers (4 APIs)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        150
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://klonker--open-research-papers-mcp.apify.actor/api/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": {{ JSON.stringify($json.biotechQuery) }},\n  \"sources\": {{ JSON.stringify($json.sources) }},\n  \"yearFrom\": {{ $json.yearFrom }},\n  \"openAccessOnly\": {{ $json.openAccessOnly }},\n  \"sortBy\": {{ JSON.stringify($json.sortBy) }},\n  \"limitPerSource\": {{ $json.limitPerSource }},\n  \"maxTotalPapers\": {{ $json.maxTotalPapersPerTrack }},\n  \"timeoutMs\": 30000\n}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "http-biotech-track",
+      "name": "Search Biotech Open-Access Papers (4 APIs)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        380
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "merge-research-tracks",
+      "name": "Wait & Combine AI + Biotech Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1790,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Validate Topics, Year Window & Spend Guards').first().json;\nconst payloads = $input.all().map((i) => i.json || {});\nconst currentYear = new Date().getUTCFullYear();\n\nconst normTitle = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 120);\nconst byKey = new Map();\nconst upstreamErrors = [];\nlet upstreamDupesMerged = 0;\n\nfor (let pIdx = 0; pIdx < payloads.length; pIdx++) {\n  const p = payloads[pIdx];\n  if (p.deduplication && typeof p.deduplication.duplicatesMerged === 'number') {\n    upstreamDupesMerged += p.deduplication.duplicatesMerged;\n  }\n  if (p.sourceStats && typeof p.sourceStats === 'object') {\n    for (const [src, st] of Object.entries(p.sourceStats)) {\n      if (st && st.error) upstreamErrors.push(`${p.query || 'track'} [${src}]: ${st.error}`);\n    }\n  }\n  if (!Array.isArray(p.papers)) {\n    const errMsg = p.error\n      ? (typeof p.error === 'string' ? p.error : (p.error.message || p.error.description || 'Upstream API error'))\n      : 'Missing papers array from upstream Standby endpoint';\n    upstreamErrors.push(errMsg);\n    continue;\n  }\n\n  const qStr = String(p.query || '').toLowerCase();\n  const track = pIdx === 0 ? 'AI' : (pIdx === 1 ? 'Biotech' : (qStr === cfg.biotechQuery.toLowerCase() ? 'Biotech' : 'AI'));\n\n  for (const paper of p.papers) {\n    const doiKey = paper.doi ? `doi:${String(paper.doi).toLowerCase()}` : '';\n    const titleKey = `title:${normTitle(paper.title)}`;\n    const dedupKey = doiKey || titleKey;\n    if (!dedupKey || dedupKey === 'title:') continue;\n\n    const existing = byKey.get(dedupKey);\n    if (existing) {\n      if (!existing.tracks.includes(track)) existing.tracks.push(track);\n      for (const s of (paper.sourcesFoundIn || [])) {\n        if (!existing.sourcesFoundIn.includes(s)) existing.sourcesFoundIn.push(s);\n      }\n      if (typeof paper.citationCount === 'number' && (existing.citationCount === null || paper.citationCount > existing.citationCount)) {\n        existing.citationCount = paper.citationCount;\n      }\n      if (!existing.openAccessPdfUrl && paper.openAccessPdfUrl) {\n        existing.openAccessPdfUrl = paper.openAccessPdfUrl;\n      }\n      continue;\n    }\n\n    byKey.set(dedupKey, {\n      dedupKey,\n      tracks: [track],\n      citationKey: paper.citationKey || dedupKey,\n      title: String(paper.title || 'Untitled'),\n      doi: paper.doi || '',\n      paperId: paper.paperId || '',\n      primarySource: paper.source || '',\n      sourcesFoundIn: Array.isArray(paper.sourcesFoundIn) ? [...paper.sourcesFoundIn] : [paper.source].filter(Boolean),\n      publishedYear: typeof paper.publishedYear === 'number' ? paper.publishedYear : null,\n      publishedDate: paper.publishedDate || '',\n      venue: paper.venue || 'Preprint / Unknown',\n      authorCount: Number(paper.authorCount || 0),\n      institutions: Array.isArray(paper.institutions) ? paper.institutions.slice(0, 5) : [],\n      citationCount: typeof paper.citationCount === 'number' ? paper.citationCount : null,\n      isOpenAccess: Boolean(paper.isOpenAccess),\n      openAccessPdfUrl: paper.openAccessPdfUrl || '',\n      abstractSnippet: paper.abstractSnippet || '',\n      officialUrl: paper.officialUrl || '',\n    });\n  }\n}\n\nconst out = [];\nfor (const rec of byKey.values()) {\n  let score = 0;\n  const reasons = [];\n\n  const cites = rec.citationCount ?? 0;\n  if (cites >= 100) {\n    score += 40;\n    reasons.push(`High-impact (${cites} citations)`);\n  } else if (cites >= 25) {\n    score += 25;\n    reasons.push(`Strong traction (${cites} citations)`);\n  } else if (cites >= 5) {\n    score += 12;\n    reasons.push(`Early citations (${cites})`);\n  }\n\n  if (rec.isOpenAccess && rec.openAccessPdfUrl) {\n    score += 20;\n    reasons.push('Verified direct OA PDF');\n  } else if (rec.isOpenAccess) {\n    score += 10;\n    reasons.push('Open-access license');\n  }\n\n  if (rec.sourcesFoundIn.length >= 2) {\n    score += 15;\n    reasons.push(`Cross-confirmed in ${rec.sourcesFoundIn.join('+')}`);\n  }\n\n  if (rec.tracks.length >= 2) {\n    score += 15;\n    reasons.push('Interdisciplinary AI + Biotech overlap');\n  }\n\n  const isNonPreprintVenue = rec.venue && !/arxiv|biorxiv|medrxiv|chemrxiv|research\\s*square|ssrn|preprint/i.test(rec.venue);\n  if (isNonPreprintVenue) {\n    score += 10;\n    reasons.push(`Peer-reviewed venue: ${rec.venue.slice(0, 50)}`);\n  }\n\n  if (rec.publishedYear !== null && rec.publishedYear >= currentYear) {\n    score += 10;\n    reasons.push(`Fresh ${rec.publishedYear} publication`);\n  }\n\n  const impactScore = Math.min(100, score);\n  let route = 'watchlist_or_error';\n  if (impactScore >= cfg.breakthroughScoreThreshold && rec.isOpenAccess) {\n    route = 'breakthrough_alert';\n  } else if (rec.isOpenAccess || cites >= 5) {\n    route = 'literature_matrix';\n  }\n\n  const pdfLine = rec.openAccessPdfUrl ? `PDF: ${rec.openAccessPdfUrl}` : `URL: ${rec.officialUrl}`;\n  const alertText = [\n    `BREAKTHROUGH OA PAPER [${rec.tracks.join(' + ')}] (Impact Score: ${impactScore}/100)`,\n    `${rec.title}`,\n    `Venue: ${rec.venue} (${rec.publishedYear || 'n.d.'}) | Citations: ${rec.citationCount ?? 'preprint'} | Sources: ${rec.sourcesFoundIn.join('+')}`,\n    `Why: ${reasons.join('; ')}`,\n    pdfLine,\n  ].join('\\n');\n\n  out.push({\n    json: {\n      ...rec,\n      route,\n      impactScore,\n      reasons,\n      upstreamDupesMerged,\n      upstreamErrorCount: upstreamErrors.length,\n      upstreamErrors,\n      alertText,\n      breakthroughWebhookUrl: cfg.breakthroughWebhookUrl,\n    },\n  });\n}\n\nif (out.length === 0) {\n  out.push({\n    json: {\n      dedupKey: 'system:no_papers',\n      tracks: ['System'],\n      route: 'watchlist_or_error',\n      impactScore: 0,\n      citationKey: 'empty_run',\n      title: upstreamErrors.length ? 'Upstream research API error' : 'No matching papers found ($0 billed)',\n      doi: '',\n      paperId: '',\n      primarySource: 'system',\n      sourcesFoundIn: [],\n      publishedYear: currentYear,\n      publishedDate: '',\n      venue: 'Status',\n      authorCount: 0,\n      institutions: [],\n      citationCount: 0,\n      isOpenAccess: false,\n      openAccessPdfUrl: '',\n      abstractSnippet: '',\n      officialUrl: 'https://apify.com/klonker/open-research-papers-mcp',\n      reasons: upstreamErrors.length ? upstreamErrors : ['Zero papers matched filters'],\n      upstreamDupesMerged,\n      upstreamErrorCount: upstreamErrors.length,\n      alertText: '',\n      breakthroughWebhookUrl: cfg.breakthroughWebhookUrl,\n    },\n  });\n}\n\n// Cap instant breakthrough webhook alerts to top 5 per run to avoid Slack/Discord HTTP 429 floods\nlet btCount = 0;\nout.sort((a, b) => (b.json.impactScore || 0) - (a.json.impactScore || 0) || (b.json.citationCount || 0) - (a.json.citationCount || 0));\nfor (const item of out) {\n  if (item.json.route === 'breakthrough_alert') {\n    btCount += 1;\n    if (btCount > 5) item.json.route = 'literature_matrix';\n  }\n}\nreturn out;"
+      },
+      "id": "code-dedup-impact",
+      "name": "Cross-Track DOI Deduplicate & Compute Impact Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-bt",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "breakthrough_alert",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Breakthrough OA Alert"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-matrix",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "literature_matrix",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Literature Matrix / Notion"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-watch",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "watchlist_or_error",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Watchlist / Error Log"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "switch-impact",
+      "name": "Route By Research Impact & Health",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2360,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-bt-wh",
+              "leftValue": "={{ $json.breakthroughWebhookUrl.startsWith('https://') && !$json.breakthroughWebhookUrl.includes('REPLACE/WITH/') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-bt-webhook",
+      "name": "Is Breakthrough Webhook Set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2660,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.breakthroughWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.breakthroughWebhookUrl.toLowerCase().includes('discord.com/api/webhooks/') || $json.breakthroughWebhookUrl.toLowerCase().includes('discordapp.com/api/webhooks/') ? { content: $json.alertText.length > 1950 ? $json.alertText.slice(0, 1947) + '...' : $json.alertText } : { text: $json.alertText }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "http-send-bt",
+      "name": "Send Breakthrough Paper Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2960,
+        70
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "mat-status",
+              "name": "readingStatus",
+              "value": "to_review",
+              "type": "string"
+            },
+            {
+              "id": "mat-inst",
+              "name": "institutionsCsv",
+              "value": "={{ ($json.institutions || []).join('; ') }}",
+              "type": "string"
+            },
+            {
+              "id": "mat-tracks",
+              "name": "tracksCsv",
+              "value": "={{ ($json.tracks || []).join('+') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "set-matrix-row",
+      "name": "Prepare Literature Matrix / Notion Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "watch-status",
+              "name": "readingStatus",
+              "value": "watchlist_or_error",
+              "type": "string"
+            },
+            {
+              "id": "watch-note",
+              "name": "watchlistNote",
+              "value": "={{ ($json.reasons || []).join('; ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true
+      },
+      "id": "set-watchlist-log",
+      "name": "Log Watchlist or Source Errors",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((i) => i.json || {});\nconst cfg = $('Validate Topics, Year Window & Spend Guards').first().json;\nconst realPapers = rows.filter((r) => r.primarySource !== 'system');\nconst allUpstreamErrors = [...new Set(rows.flatMap((r) => Array.isArray(r.upstreamErrors) ? r.upstreamErrors : []))];\n\nconst breakthroughs = realPapers.filter((r) => r.route === 'breakthrough_alert');\nconst matrix = realPapers.filter((r) => r.route === 'literature_matrix');\nconst watchlist = rows.filter((r) => r.route === 'watchlist_or_error');\n\nconst aiCount = realPapers.filter((r) => (r.tracks || []).includes('AI')).length;\nconst bioCount = realPapers.filter((r) => (r.tracks || []).includes('Biotech')).length;\nconst overlapCount = realPapers.filter((r) => (r.tracks || []).length >= 2).length;\nconst withPdf = realPapers.filter((r) => Boolean(r.openAccessPdfUrl)).length;\nconst nonArxivOnly = realPapers.filter((r) => !(r.sourcesFoundIn || []).includes('arxiv')).length;\nconst pdfPct = realPapers.length ? Math.round((withPdf / realPapers.length) * 100) : 0;\nconst nonArxivPct = realPapers.length ? Math.round((nonArxivOnly / realPapers.length) * 100) : 0;\n\nconst topLines = [...breakthroughs]\n  .sort((a, b) => (b.impactScore || 0) - (a.impactScore || 0) || (b.citationCount || 0) - (a.citationCount || 0))\n  .slice(0, 6)\n  .map((p) => `- [${(p.tracks || []).join('+')}] ${String(p.title || 'Untitled').slice(0, 100)} (${p.publishedYear || 'n.d.'}, ${p.citationCount ?? 'n/a'} cites, Score ${p.impactScore}/100) ${p.openAccessPdfUrl || p.officialUrl || ''}`);\n\nconst digestLines = [\n  `Weekly AI & Biotech Open-Access Research Radar`,\n  `- Topics: AI (\"${cfg.aiQuery}\") + Biotech (\"${cfg.biotechQuery}\") since ${cfg.yearFrom}`,\n  `- Unique Papers: ${realPapers.length} (AI: ${aiCount}, Biotech: ${bioCount}, Overlap: ${overlapCount})`,\n  `- Routing: Breakthroughs (top 5 alerted): ${breakthroughs.length} | Matrix/Notion: ${matrix.length} | Watchlist/Errors: ${watchlist.length}`,\n  `- Quality Signals: Direct OA PDFs: ${withPdf}/${realPapers.length} (${pdfPct}%) | Non-arXiv Discovery Share: ${nonArxivPct}%`,\n];\nif (allUpstreamErrors.length) digestLines.push(`- Upstream Warnings (${allUpstreamErrors.length}): ${allUpstreamErrors.slice(0, 3).join(' | ')}`);\ndigestLines.push(\n  topLines.length ? `\\nTop Breakthrough Open-Access Papers:\\n${topLines.join('\\n')}` : `\\nNo papers crossed the breakthrough threshold (${cfg.breakthroughScoreThreshold}/100) this week.`\n);\n\nreturn [{\n  json: {\n    totalUniquePapers: realPapers.length,\n    aiCount,\n    biotechCount: bioCount,\n    overlapCount,\n    breakthroughCount: breakthroughs.length,\n    matrixCount: matrix.length,\n    watchlistCount: watchlist.length,\n    upstreamErrorCount: allUpstreamErrors.length,\n    upstreamErrors: allUpstreamErrors,\n    directPdfPct: pdfPct,\n    nonArxivSharePct: nonArxivPct,\n    digestWebhookUrl: cfg.digestWebhookUrl,\n    digestMarkdown: digestLines.join('\\n'),\n  },\n}];"
+      },
+      "id": "code-executive-digest",
+      "name": "Compile Weekly AI & Biotech Executive Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-digest-wh",
+              "leftValue": "={{ $json.digestWebhookUrl.startsWith('https://') && !$json.digestWebhookUrl.includes('REPLACE/WITH/') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-digest-webhook",
+      "name": "Is Digest Webhook Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.digestWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.digestWebhookUrl.toLowerCase().includes('discord.com/api/webhooks/') || $json.digestWebhookUrl.toLowerCase().includes('discordapp.com/api/webhooks/') ? { content: $json.digestMarkdown.length > 1950 ? $json.digestMarkdown.slice(0, 1947) + '...' : $json.digestMarkdown } : { text: $json.digestMarkdown }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "http-send-digest",
+      "name": "Send Weekly Research Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3020,
+        760
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure AI & Biotech Topics, Thresholds & Webhooks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Research Radar Schedule": {
+      "main": [
+        [
+          {
+            "node": "Configure AI & Biotech Topics, Thresholds & Webhooks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure AI & Biotech Topics, Thresholds & Webhooks": {
+      "main": [
+        [
+          {
+            "node": "Validate Topics, Year Window & Spend Guards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Topics, Year Window & Spend Guards": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Research Config?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Research Config?": {
+      "main": [
+        [
+          {
+            "node": "Search AI Open-Access Papers (4 APIs)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search Biotech Open-Access Papers (4 APIs)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop Safely (No Credits Spent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search AI Open-Access Papers (4 APIs)": {
+      "main": [
+        [
+          {
+            "node": "Wait & Combine AI + Biotech Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Biotech Open-Access Papers (4 APIs)": {
+      "main": [
+        [
+          {
+            "node": "Wait & Combine AI + Biotech Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait & Combine AI + Biotech Results": {
+      "main": [
+        [
+          {
+            "node": "Cross-Track DOI Deduplicate & Compute Impact Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cross-Track DOI Deduplicate & Compute Impact Score": {
+      "main": [
+        [
+          {
+            "node": "Route By Research Impact & Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Compile Weekly AI & Biotech Executive Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route By Research Impact & Health": {
+      "main": [
+        [
+          {
+            "node": "Is Breakthrough Webhook Set?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Literature Matrix / Notion Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Watchlist or Source Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Breakthrough Webhook Set?": {
+      "main": [
+        [
+          {
+            "node": "Send Breakthrough Paper Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Compile Weekly AI & Biotech Executive Digest": {
+      "main": [
+        [
+          {
+            "node": "Is Digest Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Digest Webhook Configured?": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Research Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

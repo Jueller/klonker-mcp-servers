@@ -165,13 +165,13 @@
     },
     {
       "parameters": {
-        "fieldToSplitOut": "results",
-        "options": {}
+        "mode": "runOnceForAllItems",
+        "jsCode": "const payload = $input.first()?.json || {};\nconst list = Array.isArray(payload.results) ? payload.results : [];\nreturn list.map((item) => ({ json: item }));"
       },
       "id": "split-results",
       "name": "Split Domain Audits",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         980,
         290
@@ -179,8 +179,8 @@
     },
     {
       "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const item = $input.item.json;\nif (!item || !item.domain) return [];\nconst score = typeof item.aiReadinessScore === 'number' ? item.aiReadinessScore : null;\nconst broken = typeof item.summary?.brokenUrlCount === 'number' ? item.summary.brokenUrlCount : 0;\nconst hasLlms = Boolean(item.llmsTxt?.exists);\nconst isPlatformDefault = Boolean(item.llmsTxt?.isPlatformDefault);\nlet severity = 'healthy';\nif (broken > 0 || (score !== null && score < 60)) severity = 'critical';\nelse if ((score !== null && score < 85) || !hasLlms || isPlatformDefault) severity = 'warning';\nreturn {\n  json: {\n    domain: item.domain,\n    severity,\n    aiReadinessScore: score,\n    brokenUrlCount: broken,\n    llmsTxtExists: hasLlms,\n    llmsTxtIsPlatformDefault: isPlatformDefault,\n    canonicalUrl: item.homepage?.canonicalUrl || '',\n    aiBotsAllowed: item.robots?.aiBotsAllowedCount ?? null,\n    issues: Array.isArray(item.issues) ? item.issues : [],\n    needsAlert: severity !== 'healthy',\n  },\n};"
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = [];\nfor (const entry of $input.all()) {\n  const item = entry.json;\n  if (!item || !item.domain) continue;\n  const score = typeof item.aiReadinessScore === 'number' ? item.aiReadinessScore : null;\n  const broken = typeof item.summary?.brokenUrlCount === 'number' ? item.summary.brokenUrlCount : null;\n  const hasLlms = Boolean(item.llmsTxt?.exists);\n  const isPlatformDefault = Boolean(item.llmsTxt?.isPlatformDefault);\n  let severity = 'healthy';\n  if ((broken !== null && broken > 0) || (score !== null && score < 60)) severity = 'critical';\n  else if ((score !== null && score < 85) || !hasLlms || isPlatformDefault) severity = 'warning';\n  out.push({\n    json: {\n      domain: item.domain,\n      severity,\n      aiReadinessScore: score,\n      brokenUrlCount: broken,\n      llmsTxtExists: hasLlms,\n      llmsTxtIsPlatformDefault: isPlatformDefault,\n      canonicalUrl: item.homepage?.canonicalUrl || '',\n      aiBotsAllowed: item.robots?.aiBotsAllowedCount ?? null,\n      issues: Array.isArray(item.issues) ? item.issues : [],\n      needsAlert: severity !== 'healthy',\n    },\n  });\n}\nreturn out;"
       },
       "id": "classify-severity",
       "name": "Classify SEO & GEO Severity",
@@ -226,7 +226,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r && r.domain);\nif (rows.length === 0) return [];\nconst webhookUrl = String($('Define Target Domains & Alert Config').first().json.alertWebhookUrl || '').trim();\nconst lines = rows.map((r) => `- [${r.severity.toUpperCase()}] ${r.domain}: score ${r.aiReadinessScore ?? 'N/A'}/100, broken=${r.brokenUrlCount}, llms.txt=${r.llmsTxtExists}${r.llmsTxtIsPlatformDefault ? ' (platform default)' : ''}, issues=${r.issues.join(', ') || 'none'}`);\nreturn [{ json: { alertCount: rows.length, alertWebhookUrl: webhookUrl, digestMarkdown: `Weekly AI-Readiness & Technical SEO Digest (${rows.length} sites need action):\\n` + lines.join('\\n') } }];"
+        "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r && r.domain);\nif (rows.length === 0) return [];\nconst cfg = $('Define Target Domains & Alert Config').first().json;\nconst webhookUrl = String(cfg.alertWebhookUrl || '').trim();\nconst truncated = Math.max(0, (Array.isArray(cfg.domains) ? cfg.domains.length : 0) - 50);\nconst lines = rows.map((r) => `- [${r.severity.toUpperCase()}] ${r.domain}: score ${r.aiReadinessScore ?? 'N/A'}/100, broken=${r.brokenUrlCount ?? 'N/A'}, llms.txt=${r.llmsTxtExists}${r.llmsTxtIsPlatformDefault ? ' (platform default)' : ''}, issues=${r.issues.join(', ') || 'none'}`);\nif (truncated > 0) lines.push(`- Note: ${truncated} extra domain(s) exceeded the 50-domain per-call limit.`);\nreturn [{ json: { alertCount: rows.length, truncatedDomainsCount: truncated, alertWebhookUrl: webhookUrl, digestMarkdown: `Weekly AI-Readiness & Technical SEO Digest (${rows.length} sites need action):\\n` + lines.join('\\n') } }];"
       },
       "id": "build-digest",
       "name": "Format Consolidated SEO Digest",

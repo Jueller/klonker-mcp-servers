@@ -94,7 +94,11 @@ Full machine-readable dataset (45 columns incl. `llms_txt_is_platform_default`, 
 - **Snapshot Date:** December 24, 2026 (live builds `klonker/ai-readiness-auditor@1.0.14` and `klonker/domain-stack-profiler@1.0.13`). Edge WAF rules, TLS renewal dates, and sitemap URLs change over time.
 - **Sample Selection:** Hand-picked cohort of 50 prominent global & European DTC brands (heavily Shopify-weighted); results reflect DTC storefront norms rather than the web at large.
 - **No Headless Browsers:** All HTTP checks used plain HTTP/HTTPS requests. Sites returning `403`/`429` at the edge WAF cannot expose HTML themes or security headers to unauthenticated raw-HTTP fetchers (and are excluded from the `SecHdr` denominator and marked `unknown_fetch_blocked` for `robots.txt` when `robots.txt` is also blocked).
-- **AI-Readiness Score Summary:** Evaluates homepage reachability, `robots.txt` AI crawler access, `/llms.txt` quality (Shopify platform defaults are flagged and scored lower than custom-authored files), XML sitemap discovery, canonical presence, and sampled broken URLs. Full per-domain `issues` flags are included in the CSV.
+- **AI-Readiness Score Summary:** Evaluates homepage reachability, `robots.txt` AI crawler access, `/llms.txt` quality (Shopify platform defaults are flagged and scored lower than custom-authored files), XML sitemap discovery (note: `liquid-iv.com` scored `100/100` because 4 XML sitemap files were discovered even though `0` child URLs were sampled), canonical presence, and sampled broken URLs.
+- **CSV Column Notes (`r/TechSEO` Clarity):**
+  - `partially_disallowed` (`38/50` stores) reflects standard e-commerce `robots.txt` disallows on `/cart`, `/checkout`, `/account`, etc., not root-level product page blocks.
+  - `broken_404_5xx_count` counts **strictly verified HTTP `404`/`410`/`5xx` pages only**, whereas the Actor's raw `issues` flag (`BROKEN_URLS_DETECTED`) also triggers when sampled URLs return `403` WAF blocks or network timeouts.
+  - `ridge.com` returned `403` during the stack-profiler pass while allowing the AI-readiness pass (`88/100`), reflecting real-world Cloudflare edge challenge variance across separate requests.
 - **Exact Apify Cost Breakdown (for 50 domains):**
   - **Without sitemap URL sampling (`maxSitemapUrlsToSample: 0`):** `50 × ($0.006 + $0.005)` = **`~$0.55` Free tier** (`~$0.32` Gold+).
   - **With 5 sampled sitemap URLs per domain (`maxSitemapUrlsToSample: 5`):** adds up to `5 × $0.0015` per reachable domain = **`~$0.90` Free tier** (`~$0.50` Gold+).

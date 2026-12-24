@@ -25,9 +25,17 @@ All 5 Klonker Actors work in Make.com using the standard **HTTP -> Make a reques
   "results": [
     {
       "domain": "cloudflare.com",
-      "http": { "statusCode": 200, "securityHeaders": { "score": 80 } },
-      "tech": { "cms": null, "cdn": "Cloudflare", "technologies": ["Cloudflare"] },
-      "dns": { "mailProvider": "Google Workspace", "dmarc": { "policy": "reject" }, "emailSecurityScore": 90 },
+      "http": { "reachable": true, "status": 200, "securityHeaders": { "score": 80 } },
+      "cms": null,
+      "cdn": "Cloudflare",
+      "technologies": [{ "name": "Cloudflare", "category": "cdn" }],
+      "dns": {
+        "mailProvider": "Google Workspace",
+        "spf": { "policy": "soft_fail" },
+        "dmarc": { "policy": "reject" },
+        "emailSecurityScore": 90,
+        "verifiedServices": ["Google", "Atlassian"]
+      },
       "tls": { "daysUntilExpiry": 62, "authorized": true }
     }
   ],

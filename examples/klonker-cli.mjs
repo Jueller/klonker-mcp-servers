@@ -56,7 +56,7 @@ Usage:
 
 Commands:
   audit  <domain...>   ${ENDPOINTS.audit.desc}
-                       Options: --sample <0-50> (default 5), --child-sitemaps <1-20>
+                       Options: --sample <0-50> (default 5), --sampling <first|spread> (default first), --child-sitemaps <1-20>
   stack  <domain...>   ${ENDPOINTS.stack.desc}
                        Options: --no-rdap, --no-tls
   gov    [keyword]     ${ENDPOINTS.gov.desc}
@@ -140,16 +140,24 @@ function buildPayloads(cmd, positionals, flags) {
   }
 
   if (cmd === 'audit') {
-    if (positionals.length === 0) throw new Error('Usage: klonker-cli.mjs audit <domain...> [--sample 5]');
+    if (positionals.length === 0) throw new Error('Usage: klonker-cli.mjs audit <domain...> [--sample 5] [--sampling first|spread]');
     const sample = flags.sample !== undefined ? parseIntFlag(flags.sample, 'sample', 0, 50) : 5;
     const childSitemaps = flags['child-sitemaps'] !== undefined
       ? parseIntFlag(flags['child-sitemaps'], 'child-sitemaps', 1, 20)
       : 5;
-    return chunkArray(positionals, ENDPOINTS.audit.maxBatch).map((domains) => ({
-      domains,
-      maxSitemapUrlsToSample: sample,
-      maxChildSitemaps: childSitemaps,
-    }));
+    const sampling = flags.sampling !== undefined ? String(flags.sampling).trim() : undefined;
+    if (sampling !== undefined && sampling !== 'first' && sampling !== 'spread') {
+      throw new Error('--sampling must be "first" or "spread"');
+    }
+    return chunkArray(positionals, ENDPOINTS.audit.maxBatch).map((domains) => {
+      const payload = {
+        domains,
+        maxSitemapUrlsToSample: sample,
+        maxChildSitemaps: childSitemaps,
+      };
+      if (sampling !== undefined) payload.sitemapSampling = sampling;
+      return payload;
+    });
   }
 
   if (cmd === 'stack') {

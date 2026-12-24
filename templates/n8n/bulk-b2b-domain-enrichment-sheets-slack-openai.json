@@ -3,101 +3,187 @@
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nReads `status = pending` leads from **Google Sheets**, enriches them in **50-domain batches** (`SplitInBatches`) via two 256 MB Apify Standby APIs (tech-stack, ad pixels, DNS-TXT SaaS, SPF/DMARC, TLS, Non-PII RDAP + AI-readiness, `/llms.txt`, AI bots & broken links), writes every batch incrementally back to Google Sheets, optionally drafts **Non-PII technical audit notes** for top Hot Leads via **OpenAI** (with 1-click toggle & deterministic fallback), and posts Hot-Lead alerts plus an Executive Summary to **Slack**.\n\n### Setup\n1. **Google Sheet (`Leads` tab):** Create a tab named `Leads` with headers: `domain`, `company`, `status`, `normalizedDomain`, `crmStage`, `opportunityScore`, `cms`, `shopifyTheme`, `cdn`, `adPixels`, `verifiedSaaSServices`, `mailProvider`, `spfPolicy`, `dmarcPolicy`, `emailSecurityScore`, `httpSecurityScore`, `sslDaysUntilExpiry`, `rdapExpiresDate`, `aiReadinessScore`, `llmsTxtExists`, `llmsTxtIsPlatformDefault`, `aiBotsAllowed`, `brokenUrlCount`, `salesTalkingPoints`, `aiOutreachDraft`, `errors`, `auditedAt`. Seed test rows with `status = pending`.\n2. **Credentials (Zero `$env` Vars):** Connect **Google Sheets OAuth2** (3 nodes), **Apify API Token (Bearer)** (`httpBearerAuth`, 2 Stage-2 HTTP nodes — Apify Free gives `$5/mo` credits), **Slack OAuth2** (2 nodes), and optional **OpenAI API** (`OpenAI Chat Model`, or set `enableAiDrafts = false`).\n3. **Pipeline Settings:** Enter `googleSheetId`, `sheetTabName`, and `slackChannelId` once in **Pipeline Settings**, then click **Test Workflow**.\n\n### Customization & Reliability\n- **Why `HTTP Request` for Apify?** Built-in `HTTP Request` + `httpBearerAuth` guarantees 100% n8n Cloud compatibility with zero community nodes and strict `timeoutMs: 8000` / `240s` timeouts.\n- **Cost & Spend Caps:** `maxSitemapUrlsToSample: 0` costs ~`$0.011`/domain Free (~`$0.0063` Gold+, `$0` on unreachable hosts). URL variants are billed once and all matching rows update cleanly; Sheets read errors fail loudly via **Stop and Error**; `maxAiDraftsPerRun` caps OpenAI + Hot-Lead alerts.",
-        "height": 1060,
-        "width": 540,
-        "color": 1
+        "content": "## Bulk B2B Domain Enrichment, AI-Readiness & Outreach Pipeline (Google Sheets + Slack + OpenAI)\n\n### How it works\n\nThis workflow runs on a daily schedule or manually, reads `status = pending` B2B domains from Google Sheets, validates and deduplicates URL variants, and chunks them into 50-domain batches. Each batch is enriched via two 256 MB Apify Standby APIs (tech-stack, ad pixels, DNS-TXT SaaS, SPF/DMARC, TLS, Non-PII RDAP + AI-readiness, `/llms.txt`, AI bots & broken links), scored (0–100), and upserted incrementally back to Google Sheets with a 1s cooldown. Once all batches finish, it posts an Executive Summary to Slack, selects top Hot Leads (capped per run), optionally generates a strictly Non-PII OpenAI audit note (with deterministic fallback), saves the draft to Google Sheets, and sends a per-lead Slack alert.\n\n### Setup steps\n\n- **Google Sheets (`Leads` tab):** Create a `Leads` tab with headers: `domain`, `company`, `status`, `normalizedDomain`, `crmStage`, `opportunityScore`, `cms`, `shopifyTheme`, `cdn`, `adPixels`, `verifiedSaaSServices`, `mailProvider`, `spfPolicy`, `dmarcPolicy`, `emailSecurityScore`, `httpSecurityScore`, `sslDaysUntilExpiry`, `rdapExpiresDate`, `aiReadinessScore`, `llmsTxtExists`, `llmsTxtIsPlatformDefault`, `aiBotsAllowed`, `brokenUrlCount`, `salesTalkingPoints`, `aiOutreachDraft`, `errors`, `auditedAt`. Seed test rows with `status = pending`.\n- **Google Sheets OAuth2:** Connect your account on all 3 Google Sheets nodes and set `googleSheetId` & `sheetTabName` in **Set Pipeline Configurations**.\n- **Apify API Token (Bearer):** Attach an `httpBearerAuth` credential on both HTTP Request nodes (**Post to Domain Stack Profiler** & **Post to AI Readiness Auditor**). Built-in `HTTP Request` guarantees 100% n8n Cloud compatibility with zero community nodes or `$env` vars. Apify's Free plan includes `$5/month` free credits (~450 domains/month at `maxSitemapUrlsToSample = 0`; `$0` on unreachable hosts).\n- **Slack OAuth2:** Connect Slack on both Slack nodes and set `slackChannelId` in **Set Pipeline Configurations**.\n- **OpenAI (Optional):** Connect OpenAI on **OpenAI Chat Model**, or set `enableAiDrafts = false` in **Set Pipeline Configurations** for deterministic briefs without OpenAI calls.\n\n### Customization\n\nAdjust `batchSize` (up to 50), `hotScoreThreshold`, `sslWarningDays`, `maxAiDraftsPerRun` (`0` disables per-lead drafts/alerts), `enableAiDrafts`, Slack formatting, and the OpenAI prompt to match your budget and ICP.",
+        "width": 480,
+        "height": 1220
       },
-      "id": "sticky-lg-overview",
-      "name": "Pipeline Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -600,
-        -380
-      ]
+        -544,
+        -464
+      ],
+      "id": "1c5a6d6a-e7d7-491a-8b61-8131eab18a66",
+      "name": "Sticky Note"
     },
     {
       "parameters": {
-        "content": "## 1. Triggers, Pipeline Settings & Pending Leads (Google Sheets)\nEdit `googleSheetId`, `sheetTabName`, `slackChannelId`, `enableAiDrafts`, and thresholds **once** in **Pipeline Settings**. Reads `status = pending`, validates public hostnames, deduplicates URL variants without double-billing, and chunks into 50-domain batches. Empty queues exit at `$0`; Sheets API errors fail loudly via **Stop and Error**.",
-        "height": 620,
-        "width": 1460,
+        "content": "## Triggers and settings\n\nStarts the workflow either on a daily schedule or manually, then loads shared configuration such as spreadsheet, Slack channel, and batch size settings.",
+        "width": 432,
+        "height": 544,
         "color": 7
       },
-      "id": "sticky-lg-stage1",
-      "name": "Stage 1 — Source & Chunking",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        0,
-        200
-      ]
+        16,
+        176
+      ],
+      "id": "cb211205-65e8-4317-8ae9-28c063506203",
+      "name": "Sticky Note1"
     },
     {
       "parameters": {
-        "content": "## 2. 50-Domain Batch Loop & Incremental Google Sheets Upsert\nProcesses one 50-domain chunk sequentially per iteration (no Merge-in-loop deadlocks), calls both Apify Standby endpoints with `timeoutMs: 8000` & `240s` HTTP timeout, scores every domain, distinguishes full/partial billing-cap and API-error retries, and upserts each batch back to Google Sheets matching on `domain` before a 1s cooldown.",
-        "height": 480,
-        "width": 1520,
+        "content": "## Read and prepare leads\n\nReads pending leads from Google Sheets and runs validation, deduplication, and chunking logic to prepare batches for processing.",
+        "width": 432,
+        "height": 320,
         "color": 7
       },
-      "id": "sticky-lg-stage2",
-      "name": "Stage 2 — 50-Domain Batch Loop",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1520,
-        240
-      ]
+        496,
+        304
+      ],
+      "id": "2a8da0b6-93b3-4a09-b633-d07a1a330599",
+      "name": "Sticky Note2"
     },
     {
       "parameters": {
-        "content": "### Credential Checklist & Cloud Compatibility Note\n- **Apify API Token (Bearer)** (`httpBearerAuth`): Attach on both Stage 2 HTTP Request nodes (`Enrich Tech-Stack, DMARC, SSL & RDAP` and `Audit AI-Readiness, llms.txt & SEO`). Uses built-in `HTTP Request` for 100% n8n Cloud compatibility without community nodes or `$env` variables.\n- **Google Sheets OAuth2** (`googleSheetsOAuth2Api`): Attach on `Read Pending Leads`, `Upsert Enriched Lead Row`, and `Save AI Draft to Sheet`.\n- **Slack OAuth2** (`slackOAuth2Api`): Attach on `Post Bulk Run Summary (Slack)` and `Send Hot-Lead Alert (Slack)`.\n- **OpenAI API** (`openAiApi`, optional): Attach on `OpenAI Chat Model`, or set `enableAiDrafts = false` in **Pipeline Settings** to use deterministic technical briefs with zero OpenAI calls.",
-        "height": 240,
-        "width": 1020,
-        "color": 3
-      },
-      "id": "sticky-lg-creds",
-      "name": "Credential Setup & Cloud Note",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        1520,
-        760
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## 3A. Executive Bulk Run Summary (Slack)\nFires once from the `done` branch after all batches finish. Aggregates all loop iterations directly from **Join Batch, Score & Prepare CRM Rows** and checks **Upsert Enriched Lead Row** for any Sheets write errors.",
-        "height": 440,
-        "width": 780,
+        "content": "## Validate intake outcomes\n\nChecks whether there are valid pending leads, distinguishes read errors from empty results, and either stops with an error or exits cleanly with no spend.",
+        "width": 448,
+        "height": 560,
         "color": 7
       },
-      "id": "sticky-lg-stage3a",
-      "name": "Stage 3A — Executive Summary",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1520,
-        -320
-      ]
+        976,
+        288
+      ],
+      "id": "b6f06822-a567-4b64-81e3-6c336f7d60c2",
+      "name": "Sticky Note3"
     },
     {
       "parameters": {
-        "content": "## 3B. Hot-Lead AI Audit Drafts (Optional OpenAI) -> Sheets & Slack Alerts\nSelects the top Hot Leads (capped by `maxAiDraftsPerRun`), optionally generates a strictly **Non-PII** B2B technical audit note via OpenAI (or bypasses cleanly when `enableAiDrafts = false` / falls back deterministically on error), redacts any leaked PII, saves the draft to Google Sheets, and alerts Slack.",
-        "height": 600,
-        "width": 1840,
+        "content": "## Batch loop hub\n\nCoordinates processing of 50-domain batches and routes execution either into batch enrichment or into post-run summary and hot-lead branches when batches are complete.",
+        "width": 240,
+        "height": 400,
         "color": 7
       },
-      "id": "sticky-lg-stage3b",
-      "name": "Stage 3B — Hot-Lead AI & Alerts",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2360,
-        -420
-      ]
+        1536,
+        160
+      ],
+      "id": "0c55a1b2-c88e-4122-ad5a-cc5a0200ae79",
+      "name": "Sticky Note4"
     },
     {
+      "parameters": {
+        "content": "## Enrich and score batch\n\nCalls external enrichment and AI-readiness audit services, then joins the results and calculates CRM-ready scoring and row data.",
+        "width": 672,
+        "height": 304,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1808,
+        384
+      ],
+      "id": "5f883734-a9e0-4a7c-b509-982f535a6ed0",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "## Save batch results\n\nUpserts enriched lead data back into Google Sheets, waits briefly to control rate, and returns to the batch loop for the next chunk.",
+        "width": 448,
+        "height": 320,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2512,
+        368
+      ],
+      "id": "2453cc70-549d-42f5-8e53-29d2e57232c8",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "## Post run summary\n\nCompiles aggregate run metrics after batch processing and posts the bulk run summary to Slack.",
+        "width": 528,
+        "height": 304,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        -240
+      ],
+      "id": "ef7e757f-ea16-4edc-b5b1-ff7e4ea01795",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "## Select hot leads\n\nChooses the highest-priority hot leads within the configured cap, checks whether any were found, and exits this branch when there are none.",
+        "width": 432,
+        "height": 496,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2368,
+        -336
+      ],
+      "id": "7e65512e-f383-4d51-b03d-81ca4eac3a57",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "content": "## Draft AI alert content\n\nDetermines whether OpenAI drafting is enabled, optionally generates a non-PII technical audit note, and merges the draft or fallback content into a formatted Slack alert payload.",
+        "width": 832,
+        "height": 528,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2848,
+        -368
+      ],
+      "id": "616ad19c-4b9f-4cd2-b9a5-201883d4ecd2",
+      "name": "Sticky Note9"
+    },
+    {
+      "parameters": {
+        "content": "## Save and notify hot leads\n\nStores the generated AI draft in Google Sheets and sends the formatted hot-lead alert to Slack.",
+        "width": 240,
+        "height": 576,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3840,
+        -464
+      ],
+      "id": "b1101661-9e3d-49bd-aa93-a12174d7e433",
+      "name": "Sticky Note10"
+    },
+    {
+      "id": "lg-trigger-schedule",
+      "name": "When Every Day at 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        60,
+        360
+      ],
       "parameters": {
         "rule": {
           "interval": [
@@ -109,300 +195,269 @@
           ]
         }
       },
-      "id": "lg-trigger-schedule",
-      "name": "Daily Schedule Trigger",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [
-        60,
-        360
-      ]
+      "typeVersion": 1.2
     },
     {
-      "parameters": {},
       "id": "lg-trigger-manual",
-      "name": "Manual Test Trigger",
+      "name": "Manual Workflow Test",
       "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
       "position": [
         60,
         560
-      ]
+      ],
+      "parameters": {},
+      "typeVersion": 1
     },
     {
+      "id": "lg-set-settings",
+      "name": "Set Pipeline Configurations",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        300,
+        460
+      ],
       "parameters": {
         "assignments": {
           "assignments": [
             {
               "id": "lg-cfg-sheet-id",
               "name": "googleSheetId",
-              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
-              "type": "string"
+              "type": "string",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID"
             },
             {
               "id": "lg-cfg-sheet-tab",
               "name": "sheetTabName",
-              "value": "Leads",
-              "type": "string"
+              "type": "string",
+              "value": "Leads"
             },
             {
               "id": "lg-cfg-slack-channel",
               "name": "slackChannelId",
-              "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
-              "type": "string"
+              "type": "string",
+              "value": "REPLACE_WITH_SLACK_CHANNEL_ID"
             },
             {
               "id": "lg-cfg-batch-size",
               "name": "batchSize",
-              "value": 50,
-              "type": "number"
+              "type": "number",
+              "value": 50
             },
             {
               "id": "lg-cfg-sample",
               "name": "maxSitemapUrlsToSample",
-              "value": 0,
-              "type": "number"
+              "type": "number",
+              "value": 0
             },
             {
               "id": "lg-cfg-hot-threshold",
               "name": "hotScoreThreshold",
-              "value": 55,
-              "type": "number"
+              "type": "number",
+              "value": 55
             },
             {
               "id": "lg-cfg-ssl-warning",
               "name": "sslWarningDays",
-              "value": 30,
-              "type": "number"
+              "type": "number",
+              "value": 30
             },
             {
               "id": "lg-cfg-max-ai",
               "name": "maxAiDraftsPerRun",
-              "value": 10,
-              "type": "number"
+              "type": "number",
+              "value": 10
             },
             {
               "id": "lg-cfg-enable-ai",
               "name": "enableAiDrafts",
-              "value": true,
-              "type": "boolean"
+              "type": "boolean",
+              "value": true
             }
           ]
         }
       },
-      "id": "lg-set-settings",
-      "name": "Pipeline Settings",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        300,
-        460
-      ]
+      "typeVersion": 3.4
     },
     {
-      "parameters": {
-        "documentId": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.googleSheetId }}",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.sheetTabName }}",
-          "mode": "name"
-        },
-        "filtersUI": {
-          "values": [
-            {
-              "lookupColumn": "status",
-              "lookupValue": "pending"
-            }
-          ]
-        },
-        "combineFilters": "AND",
-        "options": {}
-      },
       "id": "lg-sheets-read",
-      "name": "Read Pending Leads (Google Sheets)",
+      "name": "Fetch Pending Leads from Sheets",
       "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
       "position": [
         540,
         460
       ],
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "filtersUI": {
+          "values": [
+            {
+              "lookupValue": "pending",
+              "lookupColumn": "status"
+            }
+          ]
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Set Pipeline Configurations').first().json.sheetTabName }}"
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Set Pipeline Configurations').first().json.googleSheetId }}"
+        },
+        "combineFilters": "AND"
+      },
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "GOOGLE_SHEETS_OAUTH2_CRED",
           "name": "Google Sheets account"
         }
-      }
+      },
+      "typeVersion": 4.5,
+      "alwaysOutputData": true
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const items = $input.all().map((i) => i.json || {});\nlet settings = {};\ntry {\n  settings = $('Pipeline Settings').first()?.json || {};\n} catch {\n  settings = {};\n}\n\nconst toNum = (val, fallback) => {\n  if (val === null || val === undefined || typeof val === 'boolean') return fallback;\n  if (typeof val === 'string' && val.trim() === '') return fallback;\n  const n = Number(val);\n  return Number.isFinite(n) ? n : fallback;\n};\n\nconst cleanRef = (val, maxLen) => {\n  if (val === null || val === undefined || typeof val === 'object') return '';\n  return String(val).trim().slice(0, maxLen);\n};\n\n// Collect pending rows from Google Sheets (or optional domains[] arrays for testing)\nconst rawEntries = [];\nlet sourceReadError = '';\nfor (const item of items) {\n  if (item.error) {\n    if (!sourceReadError) {\n      sourceReadError = typeof item.error === 'string' ? item.error : (item.error.message || JSON.stringify(item.error));\n    }\n    continue;\n  }\n  if (Array.isArray(item.domains)) {\n    for (const d of item.domains) {\n      if (d && typeof d === 'object') {\n        const raw = d.domain ?? d.website ?? d.url ?? d.Domain ?? d.Website ?? d.URL;\n        rawEntries.push({\n          raw,\n          sheetDomainKey: raw !== undefined && raw !== null ? String(raw) : '',\n          sourceCompany: cleanRef(d.company ?? d.sourceCompany ?? d.companyName ?? d.organization, 200),\n        });\n      } else {\n        rawEntries.push({\n          raw: d,\n          sheetDomainKey: d !== undefined && d !== null ? String(d) : '',\n          sourceCompany: '',\n        });\n      }\n    }\n  } else {\n    const candidate = item.domain ?? item.website ?? item.url ?? item.Domain ?? item.Website ?? item.URL;\n    if (candidate !== undefined && candidate !== null && String(candidate).trim() !== '') {\n      rawEntries.push({\n        raw: candidate,\n        sheetDomainKey: String(candidate),\n        sourceCompany: cleanRef(item.company ?? item.Company ?? item.sourceCompany ?? item.companyName ?? item.organization, 200),\n      });\n    }\n  }\n}\n\nconst seen = new Set();\nconst valid = [];\nconst metaAll = {};\nconst invalid = [];\nlet exactDuplicateRows = 0;\n\nfor (const entry of rawEntries) {\n  const rawStr = String(entry.raw ?? '').trim();\n  if (!rawStr) continue;\n  if (/\\s/.test(rawStr)) {\n    invalid.push(rawStr);\n    continue;\n  }\n  const hasHttpScheme = /^https?:\\/\\//i.test(rawStr);\n  const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(rawStr);\n  const isBareHostPort = /^[^:/?#\\\\]+:\\d{1,5}(?:[/?#]|$)/.test(rawStr);\n  if ((hasExplicitScheme && !hasHttpScheme && !isBareHostPort) || /^https?:\\/\\/\\//i.test(rawStr)) {\n    invalid.push(rawStr);\n    continue;\n  }\n  if (rawStr.replace(/^https?:\\/\\//i, '').split(/[/?#\\\\]/)[0].includes('@')) {\n    invalid.push(rawStr);\n    continue;\n  }\n\n  let cleaned = '';\n  if (typeof URL === 'function') {\n    try {\n      cleaned = new URL(hasHttpScheme ? rawStr : `https://${rawStr}`).hostname.toLowerCase().replace(/\\.$/, '');\n    } catch {\n      invalid.push(rawStr);\n      continue;\n    }\n  } else {\n    cleaned = rawStr\n      .replace(/^https?:\\/\\//i, '')\n      .split(/[/?#\\\\]/)[0]\n      .replace(/^.*@/, '')\n      .replace(/:\\d+$/, '')\n      .toLowerCase()\n      .replace(/\\.$/, '');\n  }\n\n  // Reject IPv6 literals, private/reserved local suffixes, and raw IPv4 / numeric TLDs\n  const isReservedHost =\n    !cleaned ||\n    cleaned.includes(':') ||\n    cleaned.startsWith('[') ||\n    cleaned === 'localhost' ||\n    cleaned.endsWith('.localhost') ||\n    cleaned.endsWith('.local') ||\n    cleaned.endsWith('.localdomain') ||\n    cleaned.endsWith('.internal') ||\n    cleaned.endsWith('.lan') ||\n    cleaned.endsWith('.home.arpa') ||\n    cleaned.endsWith('.arpa');\n\n  const labels = cleaned.split('.');\n  const tld = labels[labels.length - 1] || '';\n  const validLabels =\n    labels.length >= 2 &&\n    labels.every((l) => l.length >= 1 && l.length <= 63 && !l.startsWith('-') && !l.endsWith('-') && /^[a-z0-9-]+$/i.test(l));\n  const validTld = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/i.test(tld);\n\n  if (isReservedHost || cleaned.length > 253 || !validLabels || !validTld) {\n    invalid.push(rawStr);\n    continue;\n  }\n\n  const rawKey = entry.sheetDomainKey || cleaned;\n  if (seen.has(cleaned)) {\n    const m = metaAll[cleaned];\n    if (!m.sourceCompany && entry.sourceCompany) m.sourceCompany = entry.sourceCompany;\n    if (!m.sheetDomainKeys.includes(rawKey)) {\n      m.sheetDomainKeys.push(rawKey);\n    } else {\n      exactDuplicateRows += 1;\n    }\n    continue;\n  }\n  seen.add(cleaned);\n  valid.push(cleaned);\n  metaAll[cleaned] = {\n    sheetDomainKey: rawKey,\n    sheetDomainKeys: [rawKey],\n    sourceCompany: entry.sourceCompany || '',\n  };\n}\n\n// klonker/ai-readiness-auditor accepts up to 50 domains per API call\nconst batchSize = Math.max(1, Math.min(50, Math.trunc(toNum(settings.batchSize, 50))));\nconst maxSitemapUrlsToSample = Math.max(0, Math.min(25, Math.trunc(toNum(settings.maxSitemapUrlsToSample, 0))));\nconst hotScoreThreshold = Math.max(0, Math.min(100, toNum(settings.hotScoreThreshold, 55)));\nconst sslWarningDays = Math.max(0, toNum(settings.sslWarningDays, 30));\nconst maxAiDraftsPerRun = Math.max(0, Math.min(50, Math.trunc(toNum(settings.maxAiDraftsPerRun, 10))));\nconst enableAiDrafts = settings.enableAiDrafts === undefined ? true : Boolean(settings.enableAiDrafts);\n\nif (valid.length === 0) {\n  return [\n    {\n      json: {\n        hasBatches: false,\n        batchIndex: 0,\n        totalBatches: 0,\n        totalValidDomains: 0,\n        invalidCount: invalid.length,\n        invalidSample: invalid.slice(0, 20),\n        exactDuplicateRows,\n        sourceReadError,\n        domains: [],\n        metaByDomain: {},\n        maxSitemapUrlsToSample,\n        hotScoreThreshold,\n        sslWarningDays,\n        maxAiDraftsPerRun,\n        enableAiDrafts,\n      },\n    },\n  ];\n}\n\nconst chunks = [];\nfor (let i = 0; i < valid.length; i += batchSize) {\n  chunks.push(valid.slice(i, i + batchSize));\n}\n\nreturn chunks.map((domains, idx) => {\n  const metaByDomain = {};\n  for (const d of domains) metaByDomain[d] = metaAll[d];\n  return {\n    json: {\n      hasBatches: true,\n      batchIndex: idx + 1,\n      totalBatches: chunks.length,\n      batchSize: domains.length,\n      totalValidDomains: valid.length,\n      invalidCount: invalid.length,\n      exactDuplicateRows,\n      sourceReadError,\n      domains,\n      metaByDomain,\n      maxSitemapUrlsToSample,\n      hotScoreThreshold,\n      sslWarningDays,\n      maxAiDraftsPerRun,\n      enableAiDrafts,\n    },\n  };\n});"
-      },
       "id": "lg-code-chunk",
-      "name": "Validate, Deduplicate & Chunk (50/Batch)",
+      "name": "Process and Chunk Leads",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
         780,
         460
-      ]
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all().map((i) => i.json || {});\nlet settings = {};\ntry {\n  settings = $('Set Pipeline Configurations').first()?.json || {};\n} catch {\n  settings = {};\n}\n\nconst toNum = (val, fallback) => {\n  if (val === null || val === undefined || typeof val === 'boolean') return fallback;\n  if (typeof val === 'string' && val.trim() === '') return fallback;\n  const n = Number(val);\n  return Number.isFinite(n) ? n : fallback;\n};\n\nconst cleanRef = (val, maxLen) => {\n  if (val === null || val === undefined || typeof val === 'object') return '';\n  return String(val).trim().slice(0, maxLen);\n};\n\n// Collect pending rows from Google Sheets (or optional domains[] arrays for testing)\nconst rawEntries = [];\nlet sourceReadError = '';\nfor (const item of items) {\n  if (item.error) {\n    if (!sourceReadError) {\n      sourceReadError = typeof item.error === 'string' ? item.error : (item.error.message || JSON.stringify(item.error));\n    }\n    continue;\n  }\n  if (Array.isArray(item.domains)) {\n    for (const d of item.domains) {\n      if (d && typeof d === 'object') {\n        const raw = d.domain ?? d.website ?? d.url ?? d.Domain ?? d.Website ?? d.URL;\n        rawEntries.push({\n          raw,\n          sheetDomainKey: raw !== undefined && raw !== null ? String(raw) : '',\n          sourceCompany: cleanRef(d.company ?? d.sourceCompany ?? d.companyName ?? d.organization, 200),\n        });\n      } else {\n        rawEntries.push({\n          raw: d,\n          sheetDomainKey: d !== undefined && d !== null ? String(d) : '',\n          sourceCompany: '',\n        });\n      }\n    }\n  } else {\n    const candidate = item.domain ?? item.website ?? item.url ?? item.Domain ?? item.Website ?? item.URL;\n    if (candidate !== undefined && candidate !== null && String(candidate).trim() !== '') {\n      rawEntries.push({\n        raw: candidate,\n        sheetDomainKey: String(candidate),\n        sourceCompany: cleanRef(item.company ?? item.Company ?? item.sourceCompany ?? item.companyName ?? item.organization, 200),\n      });\n    }\n  }\n}\n\nconst seen = new Set();\nconst valid = [];\nconst metaAll = {};\nconst invalid = [];\nlet exactDuplicateRows = 0;\n\nfor (const entry of rawEntries) {\n  const rawStr = String(entry.raw ?? '').trim();\n  if (!rawStr) continue;\n  if (/\\s/.test(rawStr)) {\n    invalid.push(rawStr);\n    continue;\n  }\n  const hasHttpScheme = /^https?:\\/\\//i.test(rawStr);\n  const hasExplicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(rawStr);\n  const isBareHostPort = /^[^:/?#\\\\]+:\\d{1,5}(?:[/?#]|$)/.test(rawStr);\n  if ((hasExplicitScheme && !hasHttpScheme && !isBareHostPort) || /^https?:\\/\\/\\//i.test(rawStr)) {\n    invalid.push(rawStr);\n    continue;\n  }\n  if (rawStr.replace(/^https?:\\/\\//i, '').split(/[/?#\\\\]/)[0].includes('@')) {\n    invalid.push(rawStr);\n    continue;\n  }\n\n  let cleaned = '';\n  if (typeof URL === 'function') {\n    try {\n      cleaned = new URL(hasHttpScheme ? rawStr : `https://${rawStr}`).hostname.toLowerCase().replace(/\\.$/, '');\n    } catch {\n      invalid.push(rawStr);\n      continue;\n    }\n  } else {\n    cleaned = rawStr\n      .replace(/^https?:\\/\\//i, '')\n      .split(/[/?#\\\\]/)[0]\n      .replace(/^.*@/, '')\n      .replace(/:\\d+$/, '')\n      .toLowerCase()\n      .replace(/\\.$/, '');\n  }\n\n  // Reject IPv6 literals, private/reserved local suffixes, and raw IPv4 / numeric TLDs\n  const isReservedHost =\n    !cleaned ||\n    cleaned.includes(':') ||\n    cleaned.startsWith('[') ||\n    cleaned === 'localhost' ||\n    cleaned.endsWith('.localhost') ||\n    cleaned.endsWith('.local') ||\n    cleaned.endsWith('.localdomain') ||\n    cleaned.endsWith('.internal') ||\n    cleaned.endsWith('.lan') ||\n    cleaned.endsWith('.home.arpa') ||\n    cleaned.endsWith('.arpa');\n\n  const labels = cleaned.split('.');\n  const tld = labels[labels.length - 1] || '';\n  const validLabels =\n    labels.length >= 2 &&\n    labels.every((l) => l.length >= 1 && l.length <= 63 && !l.startsWith('-') && !l.endsWith('-') && /^[a-z0-9-]+$/i.test(l));\n  const validTld = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/i.test(tld);\n\n  if (isReservedHost || cleaned.length > 253 || !validLabels || !validTld) {\n    invalid.push(rawStr);\n    continue;\n  }\n\n  const rawKey = entry.sheetDomainKey || cleaned;\n  if (seen.has(cleaned)) {\n    const m = metaAll[cleaned];\n    if (!m.sourceCompany && entry.sourceCompany) m.sourceCompany = entry.sourceCompany;\n    if (!m.sheetDomainKeys.includes(rawKey)) {\n      m.sheetDomainKeys.push(rawKey);\n    } else {\n      exactDuplicateRows += 1;\n    }\n    continue;\n  }\n  seen.add(cleaned);\n  valid.push(cleaned);\n  metaAll[cleaned] = {\n    sheetDomainKey: rawKey,\n    sheetDomainKeys: [rawKey],\n    sourceCompany: entry.sourceCompany || '',\n  };\n}\n\n// klonker/ai-readiness-auditor accepts up to 50 domains per API call\nconst batchSize = Math.max(1, Math.min(50, Math.trunc(toNum(settings.batchSize, 50))));\nconst maxSitemapUrlsToSample = Math.max(0, Math.min(25, Math.trunc(toNum(settings.maxSitemapUrlsToSample, 0))));\nconst hotScoreThreshold = Math.max(0, Math.min(100, toNum(settings.hotScoreThreshold, 55)));\nconst sslWarningDays = Math.max(0, toNum(settings.sslWarningDays, 30));\nconst maxAiDraftsPerRun = Math.max(0, Math.min(50, Math.trunc(toNum(settings.maxAiDraftsPerRun, 10))));\nconst enableAiDrafts = settings.enableAiDrafts === undefined ? true : Boolean(settings.enableAiDrafts);\n\nif (valid.length === 0) {\n  return [\n    {\n      json: {\n        hasBatches: false,\n        batchIndex: 0,\n        totalBatches: 0,\n        totalValidDomains: 0,\n        invalidCount: invalid.length,\n        invalidSample: invalid.slice(0, 20),\n        exactDuplicateRows,\n        sourceReadError,\n        domains: [],\n        metaByDomain: {},\n        maxSitemapUrlsToSample,\n        hotScoreThreshold,\n        sslWarningDays,\n        maxAiDraftsPerRun,\n        enableAiDrafts,\n      },\n    },\n  ];\n}\n\nconst chunks = [];\nfor (let i = 0; i < valid.length; i += batchSize) {\n  chunks.push(valid.slice(i, i + batchSize));\n}\n\nreturn chunks.map((domains, idx) => {\n  const metaByDomain = {};\n  for (const d of domains) metaByDomain[d] = metaAll[d];\n  return {\n    json: {\n      hasBatches: true,\n      batchIndex: idx + 1,\n      totalBatches: chunks.length,\n      batchSize: domains.length,\n      totalValidDomains: valid.length,\n      invalidCount: invalid.length,\n      exactDuplicateRows,\n      sourceReadError,\n      domains,\n      metaByDomain,\n      maxSitemapUrlsToSample,\n      hotScoreThreshold,\n      sslWarningDays,\n      maxAiDraftsPerRun,\n      enableAiDrafts,\n    },\n  };\n});"
+      },
+      "typeVersion": 2
     },
     {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "lg-cond-has-batches",
-              "leftValue": "={{ $json.hasBatches }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        }
-      },
       "id": "lg-if-has-batches",
-      "name": "Has Valid Pending Leads?",
+      "name": "If Valid Pending Leads",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
       "position": [
         1020,
         460
-      ]
-    },
-    {
+      ],
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "version": 2,
             "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
+            "caseSensitive": true,
+            "typeValidation": "strict"
           },
+          "combinator": "and",
           "conditions": [
             {
-              "id": "lg-cond-sheet-err",
-              "leftValue": "={{ Boolean($json.sourceReadError) }}",
-              "rightValue": true,
+              "id": "lg-cond-has-batches",
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
-              }
+              },
+              "leftValue": "={{ $json.hasBatches }}",
+              "rightValue": true
             }
-          ],
-          "combinator": "and"
+          ]
         }
       },
+      "typeVersion": 2.2
+    },
+    {
       "id": "lg-if-sheet-error",
-      "name": "Is Google Sheets Read Error?",
+      "name": "Check Sheets Read Error",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
       "position": [
         1020,
         640
-      ]
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "lg-cond-sheet-err",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "leftValue": "={{ Boolean($json.sourceReadError) }}",
+              "rightValue": true
+            }
+          ]
+        }
+      },
+      "typeVersion": 2.2
     },
     {
+      "id": "lg-stop-sheet-error",
+      "name": "Stop on Sheets Read Error",
+      "type": "n8n-nodes-base.stopAndError",
+      "position": [
+        1280,
+        520
+      ],
       "parameters": {
         "errorType": "errorMessage",
         "errorMessage": "={{ 'Google Sheets read failed: ' + $json.sourceReadError }}"
       },
-      "id": "lg-stop-sheet-error",
-      "name": "Fail on Google Sheets Read Error",
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [
-        1280,
-        520
-      ]
+      "typeVersion": 1
     },
     {
-      "parameters": {},
       "id": "lg-noop-empty",
-      "name": "No Valid Pending Leads ($0 Spent)",
+      "name": "No Valid Leads Found",
       "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
       "position": [
         1280,
         680
-      ]
+      ],
+      "parameters": {},
+      "typeVersion": 1
     },
     {
-      "parameters": {
-        "batchSize": 1,
-        "options": {
-          "reset": false
-        }
-      },
       "id": "lg-loop-batches",
-      "name": "Loop Over 50-Domain Batches",
+      "name": "Batch Process 50 Domains",
       "type": "n8n-nodes-base.splitInBatches",
-      "typeVersion": 3,
       "position": [
         1580,
         400
-      ]
+      ],
+      "parameters": {
+        "options": {
+          "reset": false
+        },
+        "batchSize": 1
+      },
+      "typeVersion": 3
     },
     {
-      "parameters": {
-        "method": "POST",
-        "url": "https://klonker--domain-stack-profiler.apify.actor/api/run",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"includeRdap\": true,\n  \"includeTls\": true,\n  \"timeoutMs\": 8000\n}",
-        "options": {
-          "timeout": 240000
-        }
-      },
       "id": "lg-http-stack",
-      "name": "Enrich Tech-Stack, DMARC, SSL & RDAP",
+      "name": "Post to Domain Stack Profiler",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1820,
-        520
-      ],
       "onError": "continueRegularOutput",
-      "credentials": {
-        "httpBearerAuth": {
-          "id": "APIFY_API_TOKEN_CRED",
-          "name": "Apify API Token (Bearer)"
-        }
-      }
-    },
-    {
+      "position": [
+        1856,
+        528
+      ],
       "parameters": {
+        "url": "https://klonker--domain-stack-profiler.apify.actor/api/run",
         "method": "POST",
-        "url": "https://klonker--ai-readiness-auditor.apify.actor/api/run",
+        "options": {
+          "timeout": 240000
+        },
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"includeRdap\": true,\n  \"includeTls\": true,\n  \"timeoutMs\": 8000\n}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
-        "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
@@ -410,285 +465,516 @@
               "value": "application/json"
             }
           ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($('Loop Over 50-Domain Batches').first().json.domains) }},\n  \"maxSitemapUrlsToSample\": {{ $('Loop Over 50-Domain Batches').first().json.maxSitemapUrlsToSample }},\n  \"maxChildSitemaps\": 3,\n  \"timeoutMs\": 8000\n}",
-        "options": {
-          "timeout": 240000
         }
       },
-      "id": "lg-http-audit",
-      "name": "Audit AI-Readiness, llms.txt & SEO",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2060,
-        520
-      ],
-      "onError": "continueRegularOutput",
       "credentials": {
         "httpBearerAuth": {
           "id": "APIFY_API_TOKEN_CRED",
           "name": "Apify API Token (Bearer)"
         }
-      }
+      },
+      "typeVersion": 4.2
     },
     {
+      "id": "lg-http-audit",
+      "name": "Post to AI Readiness Auditor",
+      "type": "n8n-nodes-base.httpRequest",
+      "onError": "continueRegularOutput",
+      "position": [
+        2096,
+        528
+      ],
+      "parameters": {
+        "url": "https://klonker--ai-readiness-auditor.apify.actor/api/run",
+        "method": "POST",
+        "options": {
+          "timeout": 240000
+        },
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($('Batch Process 50 Domains').first().json.domains) }},\n  \"maxSitemapUrlsToSample\": {{ $('Batch Process 50 Domains').first().json.maxSitemapUrlsToSample }},\n  \"maxChildSitemaps\": 3,\n  \"timeoutMs\": 8000\n}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "APIFY_API_TOKEN_CRED",
+          "name": "Apify API Token (Bearer)"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "lg-code-join",
+      "name": "Score and Prepare CRM Data",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2336,
+        528
+      ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const batch = $('Loop Over 50-Domain Batches').first().json;\nconst stackPayload = $('Enrich Tech-Stack, DMARC, SSL & RDAP').first()?.json || {};\nconst auditPayload = $input.first()?.json || {};\nconst metaByDomain = batch.metaByDomain || {};\n\nconst stackByDomain = new Map();\nconst auditByDomain = new Map();\nconst errorsByDomain = new Map();\n\nconst addError = (domain, msg) => {\n  const key = String(domain || 'unknown').toLowerCase();\n  const arr = errorsByDomain.get(key) || [];\n  const text = String(msg);\n  if (!arr.includes(text)) arr.push(text);\n  errorsByDomain.set(key, arr);\n};\n\nconst isHttp402 = (p, errMsg) => {\n  const e = p?.error;\n  if (e && (e.status === 402 || e.statusCode === 402 || String(e.httpCode || '') === '402')) return true;\n  return /\\b402\\b|charge.?limit|payment required/i.test(String(errMsg || ''));\n};\n\nconst ingestPayload = (p, targetMap, label) => {\n  if (!Array.isArray(p.results)) {\n    const errMsg = p.error\n      ? (typeof p.error === 'string'\n        ? p.error\n        : (p.error.message || p.error.description || p.error.error?.message || `${label} API error`))\n      : `Unexpected ${label} API response (missing results array)`;\n    const hit402 = isHttp402(p, errMsg);\n    for (const d of batch.domains) addError(d, `${label}: ${errMsg}`);\n    return { chargeLimitReached: hit402, upstreamApiError: !hit402 };\n  }\n  const errors = Array.isArray(p.errors) ? p.errors : [];\n  for (const e of errors) {\n    const errText = e.error || e.message || e.code || 'lookup_failed';\n    if (e.domain || e.target) {\n      addError(e.domain || e.target, errText);\n    } else {\n      for (const d of batch.domains) addError(d, errText);\n    }\n  }\n  for (const r of p.results) {\n    const key = String(r.domain || '').toLowerCase();\n    if (key) targetMap.set(key, r);\n  }\n  return { chargeLimitReached: p.billing?.chargeLimitReached === true, upstreamApiError: false };\n};\n\nconst stackState = ingestPayload(stackPayload, stackByDomain, 'domain-stack-profiler');\nconst auditState = ingestPayload(auditPayload, auditByDomain, 'ai-readiness-auditor');\n\nconst commercialStacks = ['shopify', 'woocommerce', 'shopware', 'webflow', 'magento', 'hubspot', 'salesforce', 'bigcommerce', 'squarespace', 'wix', 'klaviyo', 'stripe', 'adyen'];\nconst adPixelKeywords = ['meta pixel', 'facebook pixel', 'google ads', 'tiktok', 'linkedin insight', 'pinterest', 'snap', 'microsoft ads', 'reddit', 'criteo', 'x pixel'];\nconst numOrNull = (val) => (typeof val === 'number' && Number.isFinite(val) ? val : null);\nconst out = [];\n\nconst emitForKeys = (baseRow, keys) => {\n  const primaryKey = keys[0];\n  for (let idx = 0; idx < keys.length; idx++) {\n    const key = keys[idx];\n    const isVariant = idx > 0;\n    const variantNote = `Deduplicated variant of ${primaryKey} (billed once)`;\n    const combinedErrors = isVariant\n      ? [baseRow.errors, variantNote].filter(Boolean).join('; ')\n      : baseRow.errors;\n    const rowStatus = isVariant && baseRow.status === 'enriched' ? 'duplicate_enriched' : baseRow.status;\n    out.push({\n      json: {\n        ...baseRow,\n        domain: key,\n        status: rowStatus,\n        isDuplicateVariant: isVariant,\n        errors: combinedErrors,\n      },\n    });\n  }\n};\n\nfor (const normalizedDomain of batch.domains) {\n  const stack = stackByDomain.get(normalizedDomain) || null;\n  const audit = auditByDomain.get(normalizedDomain) || null;\n  const meta = metaByDomain[normalizedDomain] || {};\n  const sheetDomainKeys = Array.isArray(meta.sheetDomainKeys) && meta.sheetDomainKeys.length > 0\n    ? meta.sheetDomainKeys\n    : [meta.sheetDomainKey || normalizedDomain];\n  const sourceCompany = meta.sourceCompany || '';\n\n  const stackHitLimit = stackState.chargeLimitReached && !stack;\n  const auditHitLimit = auditState.chargeLimitReached && !audit;\n  const stackApiErr = stackState.upstreamApiError && !stack;\n  const auditApiErr = auditState.upstreamApiError && !audit;\n  if (stackHitLimit) addError(normalizedDomain, 'domain-stack-profiler: Pay-Per-Event charge limit reached before processing this domain');\n  if (auditHitLimit) addError(normalizedDomain, 'ai-readiness-auditor: Pay-Per-Event charge limit reached before processing this domain');\n  const errs = errorsByDomain.get(normalizedDomain) || [];\n\n  const stackReachable = Boolean(\n    stack && (\n      stack.http?.reachable === true ||\n      (stack.http?.status ?? 0) > 0 ||\n      (stack.dns?.aRecords?.length ?? 0) > 0 ||\n      (stack.dns?.aaaaRecords?.length ?? 0) > 0 ||\n      (stack.dns?.nsRecords?.length ?? 0) > 0 ||\n      (stack.dns?.verifiedServices?.length ?? 0) > 0 ||\n      stack.rdap?.available === true\n    )\n  );\n  const auditReachable = Boolean(\n    audit && (\n      (audit.homepage?.status ?? 0) > 0 ||\n      (audit.robots?.status ?? 0) > 0 ||\n      (audit.llmsTxt?.status ?? 0) > 0\n    )\n  );\n\n  if (!stackReachable && !auditReachable) {\n    const domainHitChargeLimit = stackHitLimit || auditHitLimit;\n    const domainHitApiError = stackApiErr || auditApiErr;\n    const failureType = domainHitChargeLimit\n      ? 'billing_limit_reached'\n      : (domainHitApiError ? 'api_error' : 'unreachable_zero_cost');\n    const crmStage = failureType === 'billing_limit_reached'\n      ? 'billing_limit_retry'\n      : (failureType === 'api_error' ? 'api_error_retry' : 'unreachable_zero_cost');\n    emitForKeys({\n      domain: sheetDomainKeys[0],\n      normalizedDomain,\n      company: sourceCompany,\n      status: crmStage,\n      crmStage,\n      route: 'failed',\n      failureType,\n      billingLimitHit: domainHitChargeLimit,\n      partialApiError: false,\n      batchIndex: batch.batchIndex,\n      totalBatches: batch.totalBatches,\n      opportunityScore: '',\n      cms: 'Unknown',\n      shopifyTheme: '',\n      cdn: 'Unknown',\n      adPixels: '',\n      verifiedSaaSServices: '',\n      mailProvider: 'Unknown',\n      spfPolicy: 'unknown',\n      dmarcPolicy: 'unknown',\n      emailSecurityScore: '',\n      httpSecurityScore: '',\n      sslDaysUntilExpiry: '',\n      rdapExpiresDate: '',\n      aiReadinessScore: '',\n      llmsTxtExists: '',\n      llmsTxtIsPlatformDefault: '',\n      aiBotsAllowed: '',\n      brokenUrlCount: '',\n      salesTalkingPoints: '',\n      errors: (errs.length > 0 ? errs : ['Target unreachable or blocked by policy ($0 billed)']).join('; '),\n      auditedAt: new Date().toISOString(),\n    }, sheetDomainKeys);\n    continue;\n  }\n\n  const cms = stack?.cms || 'Unknown';\n  const shopifyTheme = stack?.shopify?.themeName || '';\n  const cdn = stack?.cdn || 'Unknown';\n  const mailProvider = stackReachable ? (stack?.dns?.mailProvider || 'None') : 'Unknown';\n  const spfPolicy = stackReachable ? (stack?.dns?.spf?.policy || 'missing') : 'unknown';\n  const dmarcPolicy = stackReachable ? (stack?.dns?.dmarc?.policy || 'missing') : 'unknown';\n  const emailSecurityScore = stackReachable ? numOrNull(stack?.dns?.emailSecurityScore) : null;\n  const httpFetched = stackReachable && stack?.http?.reachable === true;\n  const httpSecurityScore = httpFetched ? numOrNull(stack?.http?.securityHeaders?.score) : null;\n  const sslDaysUntilExpiry = stackReachable ? numOrNull(stack?.tls?.daysUntilExpiry) : null;\n  const hasTlsExpiry = sslDaysUntilExpiry !== null;\n  const tlsExpired = stackReachable && (stack?.tls?.isExpired === true || (hasTlsExpiry && sslDaysUntilExpiry < 0));\n  const rdapExpiresDate = stack?.rdap?.expiresDate || '';\n\n  const aiReadinessScore = auditReachable ? numOrNull(audit?.aiReadinessScore) : null;\n  const llmsTxtExists = auditReachable && typeof audit?.llmsTxt?.exists === 'boolean' ? audit.llmsTxt.exists : null;\n  const llmsTxtIsPlatformDefault = auditReachable && typeof audit?.llmsTxt?.isPlatformDefault === 'boolean' ? audit.llmsTxt.isPlatformDefault : null;\n  const aiBotsAllowed = auditReachable ? numOrNull(audit?.robots?.aiBotsAllowedCount) : null;\n  const brokenUrlCount = auditReachable ? numOrNull(audit?.summary?.brokenUrlCount) : null;\n\n  const detectedTechNames = Array.isArray(stack?.technologies)\n    ? stack.technologies.map((t) => String(typeof t === 'string' ? t : (t?.name || ''))).filter(Boolean)\n    : [];\n  const verifiedServices = Array.isArray(stack?.dns?.verifiedServices)\n    ? stack.dns.verifiedServices.map((s) => String(typeof s === 'string' ? s : (s?.service || s?.name || ''))).filter(Boolean)\n    : [];\n  const allTechSignals = [...new Set([...detectedTechNames, ...verifiedServices])];\n  const adPixelsList = allTechSignals.filter((name) =>\n    adPixelKeywords.some((kw) => name.toLowerCase().includes(kw))\n  );\n  const commercialMatch =\n    allTechSignals.find((name) => commercialStacks.some((kw) => name.toLowerCase().includes(kw))) ||\n    (commercialStacks.some((kw) => cms.toLowerCase().includes(kw)) ? cms : '');\n\n  let score = 0;\n  const talkingPoints = [];\n\n  if (stackReachable && (dmarcPolicy === 'missing' || dmarcPolicy === 'none')) {\n    score += 25;\n    talkingPoints.push(`DMARC policy is '${dmarcPolicy}' (SPF: ${spfPolicy}, mail: ${mailProvider})`);\n  }\n  if (tlsExpired) {\n    score += 20;\n    talkingPoints.push(\n      hasTlsExpiry\n        ? `TLS certificate expired ${Math.abs(sslDaysUntilExpiry)} day(s) ago`\n        : 'TLS certificate is expired'\n    );\n  } else if (hasTlsExpiry && sslDaysUntilExpiry < batch.sslWarningDays) {\n    score += 20;\n    talkingPoints.push(`TLS certificate expires in ${sslDaysUntilExpiry} days`);\n  }\n  if (auditReachable && llmsTxtExists === false) {\n    score += 15;\n    talkingPoints.push('Missing /llms.txt');\n  } else if (auditReachable && llmsTxtIsPlatformDefault === true) {\n    score += 10;\n    talkingPoints.push('Platform-default /llms.txt (no custom curation)');\n  }\n  if (auditReachable && aiReadinessScore !== null && aiReadinessScore < 75) {\n    score += 20;\n    talkingPoints.push(`Low AI-Readiness score (${aiReadinessScore}/100)`);\n  }\n  if (auditReachable && brokenUrlCount !== null && brokenUrlCount > 0) {\n    score += 15;\n    talkingPoints.push(`${brokenUrlCount} broken sitemap/sample URL(s)`);\n  }\n  if (httpFetched && httpSecurityScore !== null && httpSecurityScore < 60) {\n    score += 10;\n    talkingPoints.push(`Weak HTTP security headers (${httpSecurityScore}/100)`);\n  }\n  if (commercialMatch || Boolean(shopifyTheme) || adPixelsList.length > 0) {\n    score += 10;\n    const label = shopifyTheme ? `Shopify: ${shopifyTheme}` : (commercialMatch || adPixelsList[0]);\n    talkingPoints.push(`Active commercial/ad stack (${label})`);\n  }\n\n  const opportunityScore = Math.min(100, score);\n  const route = opportunityScore >= batch.hotScoreThreshold ? 'hot_lead' : 'nurture';\n  const crmStage = route === 'hot_lead' ? 'priority_outreach' : 'nurture_backlog';\n  const partialBillingLimit = Boolean(stackHitLimit || auditHitLimit);\n  const partialApiError = Boolean(stackApiErr || auditApiErr);\n  const status = partialBillingLimit\n    ? 'partial_billing_limit_retry'\n    : (partialApiError ? 'partial_api_error_retry' : 'enriched');\n\n  emitForKeys({\n    domain: sheetDomainKeys[0],\n    normalizedDomain,\n    company: sourceCompany,\n    status,\n    crmStage,\n    route,\n    failureType: '',\n    billingLimitHit: partialBillingLimit,\n    partialApiError,\n    batchIndex: batch.batchIndex,\n    totalBatches: batch.totalBatches,\n    opportunityScore,\n    cms,\n    shopifyTheme,\n    cdn,\n    adPixels: adPixelsList.join(', '),\n    verifiedSaaSServices: verifiedServices.join(', '),\n    mailProvider,\n    spfPolicy,\n    dmarcPolicy,\n    emailSecurityScore,\n    httpSecurityScore,\n    sslDaysUntilExpiry,\n    rdapExpiresDate,\n    aiReadinessScore,\n    llmsTxtExists,\n    llmsTxtIsPlatformDefault,\n    aiBotsAllowed,\n    brokenUrlCount,\n    salesTalkingPoints: talkingPoints.join(' | ') || 'Healthy baseline',\n    errors: errs.join('; '),\n    auditedAt: new Date().toISOString(),\n  }, sheetDomainKeys);\n}\n\nreturn out;"
+        "jsCode": "const batch = $('Batch Process 50 Domains').first().json;\nconst stackPayload = $('Post to Domain Stack Profiler').first()?.json || {};\nconst auditPayload = $input.first()?.json || {};\nconst metaByDomain = batch.metaByDomain || {};\n\nconst stackByDomain = new Map();\nconst auditByDomain = new Map();\nconst errorsByDomain = new Map();\n\nconst addError = (domain, msg) => {\n  const key = String(domain || 'unknown').toLowerCase();\n  const arr = errorsByDomain.get(key) || [];\n  const text = String(msg);\n  if (!arr.includes(text)) arr.push(text);\n  errorsByDomain.set(key, arr);\n};\n\nconst isHttp402 = (p, errMsg) => {\n  const e = p?.error;\n  if (e && (e.status === 402 || e.statusCode === 402 || String(e.httpCode || '') === '402')) return true;\n  return /\\b402\\b|charge.?limit|payment required/i.test(String(errMsg || ''));\n};\n\nconst ingestPayload = (p, targetMap, label) => {\n  if (!Array.isArray(p.results)) {\n    const errMsg = p.error\n      ? (typeof p.error === 'string'\n        ? p.error\n        : (p.error.message || p.error.description || p.error.error?.message || `${label} API error`))\n      : `Unexpected ${label} API response (missing results array)`;\n    const hit402 = isHttp402(p, errMsg);\n    for (const d of batch.domains) addError(d, `${label}: ${errMsg}`);\n    return { chargeLimitReached: hit402, upstreamApiError: !hit402 };\n  }\n  const errors = Array.isArray(p.errors) ? p.errors : [];\n  for (const e of errors) {\n    const errText = e.error || e.message || e.code || 'lookup_failed';\n    if (e.domain || e.target) {\n      addError(e.domain || e.target, errText);\n    } else {\n      for (const d of batch.domains) addError(d, errText);\n    }\n  }\n  for (const r of p.results) {\n    const key = String(r.domain || '').toLowerCase();\n    if (key) targetMap.set(key, r);\n  }\n  return { chargeLimitReached: p.billing?.chargeLimitReached === true, upstreamApiError: false };\n};\n\nconst stackState = ingestPayload(stackPayload, stackByDomain, 'domain-stack-profiler');\nconst auditState = ingestPayload(auditPayload, auditByDomain, 'ai-readiness-auditor');\n\nconst commercialStacks = ['shopify', 'woocommerce', 'shopware', 'webflow', 'magento', 'hubspot', 'salesforce', 'bigcommerce', 'squarespace', 'wix', 'klaviyo', 'stripe', 'adyen'];\nconst adPixelKeywords = ['meta pixel', 'facebook pixel', 'google ads', 'tiktok', 'linkedin insight', 'pinterest', 'snap', 'microsoft ads', 'reddit', 'criteo', 'x pixel'];\nconst numOrNull = (val) => (typeof val === 'number' && Number.isFinite(val) ? val : null);\nconst out = [];\n\nconst emitForKeys = (baseRow, keys) => {\n  const primaryKey = keys[0];\n  for (let idx = 0; idx < keys.length; idx++) {\n    const key = keys[idx];\n    const isVariant = idx > 0;\n    const variantNote = `Deduplicated variant of ${primaryKey} (billed once)`;\n    const combinedErrors = isVariant\n      ? [baseRow.errors, variantNote].filter(Boolean).join('; ')\n      : baseRow.errors;\n    const rowStatus = isVariant && baseRow.status === 'enriched' ? 'duplicate_enriched' : baseRow.status;\n    out.push({\n      json: {\n        ...baseRow,\n        domain: key,\n        status: rowStatus,\n        isDuplicateVariant: isVariant,\n        errors: combinedErrors,\n      },\n    });\n  }\n};\n\nfor (const normalizedDomain of batch.domains) {\n  const stack = stackByDomain.get(normalizedDomain) || null;\n  const audit = auditByDomain.get(normalizedDomain) || null;\n  const meta = metaByDomain[normalizedDomain] || {};\n  const sheetDomainKeys = Array.isArray(meta.sheetDomainKeys) && meta.sheetDomainKeys.length > 0\n    ? meta.sheetDomainKeys\n    : [meta.sheetDomainKey || normalizedDomain];\n  const sourceCompany = meta.sourceCompany || '';\n\n  const stackHitLimit = stackState.chargeLimitReached && !stack;\n  const auditHitLimit = auditState.chargeLimitReached && !audit;\n  const stackApiErr = stackState.upstreamApiError && !stack;\n  const auditApiErr = auditState.upstreamApiError && !audit;\n  if (stackHitLimit) addError(normalizedDomain, 'domain-stack-profiler: Pay-Per-Event charge limit reached before processing this domain');\n  if (auditHitLimit) addError(normalizedDomain, 'ai-readiness-auditor: Pay-Per-Event charge limit reached before processing this domain');\n  const errs = errorsByDomain.get(normalizedDomain) || [];\n\n  const stackReachable = Boolean(\n    stack && (\n      stack.http?.reachable === true ||\n      (stack.http?.status ?? 0) > 0 ||\n      (stack.dns?.aRecords?.length ?? 0) > 0 ||\n      (stack.dns?.aaaaRecords?.length ?? 0) > 0 ||\n      (stack.dns?.nsRecords?.length ?? 0) > 0 ||\n      (stack.dns?.verifiedServices?.length ?? 0) > 0 ||\n      stack.rdap?.available === true\n    )\n  );\n  const auditReachable = Boolean(\n    audit && (\n      (audit.homepage?.status ?? 0) > 0 ||\n      (audit.robots?.status ?? 0) > 0 ||\n      (audit.llmsTxt?.status ?? 0) > 0\n    )\n  );\n\n  if (!stackReachable && !auditReachable) {\n    const domainHitChargeLimit = stackHitLimit || auditHitLimit;\n    const domainHitApiError = stackApiErr || auditApiErr;\n    const failureType = domainHitChargeLimit\n      ? 'billing_limit_reached'\n      : (domainHitApiError ? 'api_error' : 'unreachable_zero_cost');\n    const crmStage = failureType === 'billing_limit_reached'\n      ? 'billing_limit_retry'\n      : (failureType === 'api_error' ? 'api_error_retry' : 'unreachable_zero_cost');\n    emitForKeys({\n      domain: sheetDomainKeys[0],\n      normalizedDomain,\n      company: sourceCompany,\n      status: crmStage,\n      crmStage,\n      route: 'failed',\n      failureType,\n      billingLimitHit: domainHitChargeLimit,\n      partialApiError: false,\n      batchIndex: batch.batchIndex,\n      totalBatches: batch.totalBatches,\n      opportunityScore: '',\n      cms: 'Unknown',\n      shopifyTheme: '',\n      cdn: 'Unknown',\n      adPixels: '',\n      verifiedSaaSServices: '',\n      mailProvider: 'Unknown',\n      spfPolicy: 'unknown',\n      dmarcPolicy: 'unknown',\n      emailSecurityScore: '',\n      httpSecurityScore: '',\n      sslDaysUntilExpiry: '',\n      rdapExpiresDate: '',\n      aiReadinessScore: '',\n      llmsTxtExists: '',\n      llmsTxtIsPlatformDefault: '',\n      aiBotsAllowed: '',\n      brokenUrlCount: '',\n      salesTalkingPoints: '',\n      errors: (errs.length > 0 ? errs : ['Target unreachable or blocked by policy ($0 billed)']).join('; '),\n      auditedAt: new Date().toISOString(),\n    }, sheetDomainKeys);\n    continue;\n  }\n\n  const cms = stack?.cms || 'Unknown';\n  const shopifyTheme = stack?.shopify?.themeName || '';\n  const cdn = stack?.cdn || 'Unknown';\n  const mailProvider = stackReachable ? (stack?.dns?.mailProvider || 'None') : 'Unknown';\n  const spfPolicy = stackReachable ? (stack?.dns?.spf?.policy || 'missing') : 'unknown';\n  const dmarcPolicy = stackReachable ? (stack?.dns?.dmarc?.policy || 'missing') : 'unknown';\n  const emailSecurityScore = stackReachable ? numOrNull(stack?.dns?.emailSecurityScore) : null;\n  const httpFetched = stackReachable && stack?.http?.reachable === true;\n  const httpSecurityScore = httpFetched ? numOrNull(stack?.http?.securityHeaders?.score) : null;\n  const sslDaysUntilExpiry = stackReachable ? numOrNull(stack?.tls?.daysUntilExpiry) : null;\n  const hasTlsExpiry = sslDaysUntilExpiry !== null;\n  const tlsExpired = stackReachable && (stack?.tls?.isExpired === true || (hasTlsExpiry && sslDaysUntilExpiry < 0));\n  const rdapExpiresDate = stack?.rdap?.expiresDate || '';\n\n  const aiReadinessScore = auditReachable ? numOrNull(audit?.aiReadinessScore) : null;\n  const llmsTxtExists = auditReachable && typeof audit?.llmsTxt?.exists === 'boolean' ? audit.llmsTxt.exists : null;\n  const llmsTxtIsPlatformDefault = auditReachable && typeof audit?.llmsTxt?.isPlatformDefault === 'boolean' ? audit.llmsTxt.isPlatformDefault : null;\n  const aiBotsAllowed = auditReachable ? numOrNull(audit?.robots?.aiBotsAllowedCount) : null;\n  const brokenUrlCount = auditReachable ? numOrNull(audit?.summary?.brokenUrlCount) : null;\n\n  const detectedTechNames = Array.isArray(stack?.technologies)\n    ? stack.technologies.map((t) => String(typeof t === 'string' ? t : (t?.name || ''))).filter(Boolean)\n    : [];\n  const verifiedServices = Array.isArray(stack?.dns?.verifiedServices)\n    ? stack.dns.verifiedServices.map((s) => String(typeof s === 'string' ? s : (s?.service || s?.name || ''))).filter(Boolean)\n    : [];\n  const allTechSignals = [...new Set([...detectedTechNames, ...verifiedServices])];\n  const adPixelsList = allTechSignals.filter((name) =>\n    adPixelKeywords.some((kw) => name.toLowerCase().includes(kw))\n  );\n  const commercialMatch =\n    allTechSignals.find((name) => commercialStacks.some((kw) => name.toLowerCase().includes(kw))) ||\n    (commercialStacks.some((kw) => cms.toLowerCase().includes(kw)) ? cms : '');\n\n  let score = 0;\n  const talkingPoints = [];\n\n  if (stackReachable && (dmarcPolicy === 'missing' || dmarcPolicy === 'none')) {\n    score += 25;\n    talkingPoints.push(`DMARC policy is '${dmarcPolicy}' (SPF: ${spfPolicy}, mail: ${mailProvider})`);\n  }\n  if (tlsExpired) {\n    score += 20;\n    talkingPoints.push(\n      hasTlsExpiry\n        ? `TLS certificate expired ${Math.abs(sslDaysUntilExpiry)} day(s) ago`\n        : 'TLS certificate is expired'\n    );\n  } else if (hasTlsExpiry && sslDaysUntilExpiry < batch.sslWarningDays) {\n    score += 20;\n    talkingPoints.push(`TLS certificate expires in ${sslDaysUntilExpiry} days`);\n  }\n  if (auditReachable && llmsTxtExists === false) {\n    score += 15;\n    talkingPoints.push('Missing /llms.txt');\n  } else if (auditReachable && llmsTxtIsPlatformDefault === true) {\n    score += 10;\n    talkingPoints.push('Platform-default /llms.txt (no custom curation)');\n  }\n  if (auditReachable && aiReadinessScore !== null && aiReadinessScore < 75) {\n    score += 20;\n    talkingPoints.push(`Low AI-Readiness score (${aiReadinessScore}/100)`);\n  }\n  if (auditReachable && brokenUrlCount !== null && brokenUrlCount > 0) {\n    score += 15;\n    talkingPoints.push(`${brokenUrlCount} broken sitemap/sample URL(s)`);\n  }\n  if (httpFetched && httpSecurityScore !== null && httpSecurityScore < 60) {\n    score += 10;\n    talkingPoints.push(`Weak HTTP security headers (${httpSecurityScore}/100)`);\n  }\n  if (commercialMatch || Boolean(shopifyTheme) || adPixelsList.length > 0) {\n    score += 10;\n    const label = shopifyTheme ? `Shopify: ${shopifyTheme}` : (commercialMatch || adPixelsList[0]);\n    talkingPoints.push(`Active commercial/ad stack (${label})`);\n  }\n\n  const opportunityScore = Math.min(100, score);\n  const route = opportunityScore >= batch.hotScoreThreshold ? 'hot_lead' : 'nurture';\n  const crmStage = route === 'hot_lead' ? 'priority_outreach' : 'nurture_backlog';\n  const partialBillingLimit = Boolean(stackHitLimit || auditHitLimit);\n  const partialApiError = Boolean(stackApiErr || auditApiErr);\n  const status = partialBillingLimit\n    ? 'partial_billing_limit_retry'\n    : (partialApiError ? 'partial_api_error_retry' : 'enriched');\n\n  emitForKeys({\n    domain: sheetDomainKeys[0],\n    normalizedDomain,\n    company: sourceCompany,\n    status,\n    crmStage,\n    route,\n    failureType: '',\n    billingLimitHit: partialBillingLimit,\n    partialApiError,\n    batchIndex: batch.batchIndex,\n    totalBatches: batch.totalBatches,\n    opportunityScore,\n    cms,\n    shopifyTheme,\n    cdn,\n    adPixels: adPixelsList.join(', '),\n    verifiedSaaSServices: verifiedServices.join(', '),\n    mailProvider,\n    spfPolicy,\n    dmarcPolicy,\n    emailSecurityScore,\n    httpSecurityScore,\n    sslDaysUntilExpiry,\n    rdapExpiresDate,\n    aiReadinessScore,\n    llmsTxtExists,\n    llmsTxtIsPlatformDefault,\n    aiBotsAllowed,\n    brokenUrlCount,\n    salesTalkingPoints: talkingPoints.join(' | ') || 'Healthy baseline',\n    errors: errs.join('; '),\n    auditedAt: new Date().toISOString(),\n  }, sheetDomainKeys);\n}\n\nreturn out;"
       },
-      "id": "lg-code-join",
-      "name": "Join Batch, Score & Prepare CRM Rows",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2300,
-        520
-      ]
+      "typeVersion": 2
     },
     {
-      "parameters": {
-        "operation": "appendOrUpdate",
-        "documentId": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.googleSheetId }}",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.sheetTabName }}",
-          "mode": "name"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "domain": "={{ $json.domain }}",
-            "normalizedDomain": "={{ $json.normalizedDomain }}",
-            "status": "={{ $json.status }}",
-            "crmStage": "={{ $json.crmStage }}",
-            "opportunityScore": "={{ $json.opportunityScore }}",
-            "cms": "={{ $json.cms }}",
-            "shopifyTheme": "={{ $json.shopifyTheme }}",
-            "cdn": "={{ $json.cdn }}",
-            "adPixels": "={{ $json.adPixels }}",
-            "verifiedSaaSServices": "={{ $json.verifiedSaaSServices }}",
-            "mailProvider": "={{ $json.mailProvider }}",
-            "spfPolicy": "={{ $json.spfPolicy }}",
-            "dmarcPolicy": "={{ $json.dmarcPolicy }}",
-            "emailSecurityScore": "={{ $json.emailSecurityScore ?? '' }}",
-            "httpSecurityScore": "={{ $json.httpSecurityScore ?? '' }}",
-            "sslDaysUntilExpiry": "={{ $json.sslDaysUntilExpiry ?? '' }}",
-            "rdapExpiresDate": "={{ $json.rdapExpiresDate }}",
-            "aiReadinessScore": "={{ $json.aiReadinessScore ?? '' }}",
-            "llmsTxtExists": "={{ $json.llmsTxtExists === null ? '' : $json.llmsTxtExists }}",
-            "llmsTxtIsPlatformDefault": "={{ $json.llmsTxtIsPlatformDefault === null ? '' : $json.llmsTxtIsPlatformDefault }}",
-            "aiBotsAllowed": "={{ $json.aiBotsAllowed ?? '' }}",
-            "brokenUrlCount": "={{ $json.brokenUrlCount ?? '' }}",
-            "salesTalkingPoints": "={{ $json.salesTalkingPoints }}",
-            "errors": "={{ $json.errors }}",
-            "auditedAt": "={{ $json.auditedAt }}"
-          },
-          "matchingColumns": [
-            "domain"
-          ],
-          "schema": [
-            { "id": "domain", "displayName": "domain", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "normalizedDomain", "displayName": "normalizedDomain", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "crmStage", "displayName": "crmStage", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "opportunityScore", "displayName": "opportunityScore", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "cms", "displayName": "cms", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "shopifyTheme", "displayName": "shopifyTheme", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "cdn", "displayName": "cdn", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "adPixels", "displayName": "adPixels", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "verifiedSaaSServices", "displayName": "verifiedSaaSServices", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "mailProvider", "displayName": "mailProvider", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "spfPolicy", "displayName": "spfPolicy", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "dmarcPolicy", "displayName": "dmarcPolicy", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "emailSecurityScore", "displayName": "emailSecurityScore", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "httpSecurityScore", "displayName": "httpSecurityScore", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "sslDaysUntilExpiry", "displayName": "sslDaysUntilExpiry", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "rdapExpiresDate", "displayName": "rdapExpiresDate", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "aiReadinessScore", "displayName": "aiReadinessScore", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "llmsTxtExists", "displayName": "llmsTxtExists", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "llmsTxtIsPlatformDefault", "displayName": "llmsTxtIsPlatformDefault", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "aiBotsAllowed", "displayName": "aiBotsAllowed", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "brokenUrlCount", "displayName": "brokenUrlCount", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "salesTalkingPoints", "displayName": "salesTalkingPoints", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "errors", "displayName": "errors", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false },
-            { "id": "auditedAt", "displayName": "auditedAt", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false }
-          ]
-        },
-        "options": {}
-      },
       "id": "lg-sheets-upsert-batch",
-      "name": "Upsert Enriched Lead Row (Google Sheets)",
+      "name": "Update Enriched Lead Row in Sheets",
       "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
       "position": [
         2560,
         520
       ],
-      "onError": "continueRegularOutput",
+      "parameters": {
+        "columns": {
+          "value": {
+            "cdn": "={{ $json.cdn }}",
+            "cms": "={{ $json.cms }}",
+            "domain": "={{ $json.domain }}",
+            "errors": "={{ $json.errors }}",
+            "status": "={{ $json.status }}",
+            "adPixels": "={{ $json.adPixels }}",
+            "crmStage": "={{ $json.crmStage }}",
+            "auditedAt": "={{ $json.auditedAt }}",
+            "spfPolicy": "={{ $json.spfPolicy }}",
+            "dmarcPolicy": "={{ $json.dmarcPolicy }}",
+            "mailProvider": "={{ $json.mailProvider }}",
+            "shopifyTheme": "={{ $json.shopifyTheme }}",
+            "aiBotsAllowed": "={{ $json.aiBotsAllowed ?? '' }}",
+            "llmsTxtExists": "={{ $json.llmsTxtExists === null ? '' : $json.llmsTxtExists }}",
+            "brokenUrlCount": "={{ $json.brokenUrlCount ?? '' }}",
+            "rdapExpiresDate": "={{ $json.rdapExpiresDate }}",
+            "aiReadinessScore": "={{ $json.aiReadinessScore ?? '' }}",
+            "normalizedDomain": "={{ $json.normalizedDomain }}",
+            "opportunityScore": "={{ $json.opportunityScore }}",
+            "httpSecurityScore": "={{ $json.httpSecurityScore ?? '' }}",
+            "emailSecurityScore": "={{ $json.emailSecurityScore ?? '' }}",
+            "salesTalkingPoints": "={{ $json.salesTalkingPoints }}",
+            "sslDaysUntilExpiry": "={{ $json.sslDaysUntilExpiry ?? '' }}",
+            "verifiedSaaSServices": "={{ $json.verifiedSaaSServices }}",
+            "llmsTxtIsPlatformDefault": "={{ $json.llmsTxtIsPlatformDefault === null ? '' : $json.llmsTxtIsPlatformDefault }}"
+          },
+          "schema": [
+            {
+              "id": "domain",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "domain",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "normalizedDomain",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "normalizedDomain",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "status",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "crmStage",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "crmStage",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "opportunityScore",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "opportunityScore",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "cms",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "cms",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "shopifyTheme",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "shopifyTheme",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "cdn",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "cdn",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "adPixels",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "adPixels",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "verifiedSaaSServices",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "verifiedSaaSServices",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "mailProvider",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "mailProvider",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "spfPolicy",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "spfPolicy",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "dmarcPolicy",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "dmarcPolicy",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "emailSecurityScore",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "emailSecurityScore",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "httpSecurityScore",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "httpSecurityScore",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "sslDaysUntilExpiry",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "sslDaysUntilExpiry",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "rdapExpiresDate",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "rdapExpiresDate",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "aiReadinessScore",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "aiReadinessScore",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "llmsTxtExists",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "llmsTxtExists",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "llmsTxtIsPlatformDefault",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "llmsTxtIsPlatformDefault",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "aiBotsAllowed",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "aiBotsAllowed",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "brokenUrlCount",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "brokenUrlCount",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "salesTalkingPoints",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "salesTalkingPoints",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "errors",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "errors",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "auditedAt",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "auditedAt",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            }
+          ],
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "domain"
+          ]
+        },
+        "options": {},
+        "operation": "appendOrUpdate",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Set Pipeline Configurations').first().json.sheetTabName }}"
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Set Pipeline Configurations').first().json.googleSheetId }}"
+        }
+      },
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "GOOGLE_SHEETS_OAUTH2_CRED",
           "name": "Google Sheets account"
         }
-      }
+      },
+      "typeVersion": 4.5
     },
     {
-      "parameters": {
-        "amount": 1,
-        "unit": "seconds"
-      },
       "id": "lg-wait-cooldown",
-      "name": "Batch Cooldown (1s)",
+      "name": "Wait 1 Second Between Batches",
       "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
       "position": [
         2820,
         520
-      ]
+      ],
+      "parameters": {
+        "unit": "seconds",
+        "amount": 1
+      },
+      "typeVersion": 1.1
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const firstBatch = $('Validate, Deduplicate & Chunk (50/Batch)').first()?.json || {};\nconst expectedBatches = Math.max(1, Number(firstBatch.totalBatches) || 1);\nconst exactDuplicateRows = Number(firstBatch.exactDuplicateRows) || 0;\n\nconst escapeSlack = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\\r\\n]+/g, ' ').trim();\n\n// Aggregate directly from 'Join Batch, Score & Prepare CRM Rows' across every loop runIndex\n// and also inspect 'Upsert Enriched Lead Row (Google Sheets)' for any write errors.\nconst rows = [];\nconst seenDomains = new Set();\nlet sheetWriteErrorCount = 0;\nlet sheetWriteErrorSample = '';\n\nfor (let runIdx = 0; runIdx < expectedBatches; runIdx++) {\n  let runItems;\n  try {\n    runItems = $('Join Batch, Score & Prepare CRM Rows').all(0, runIdx);\n  } catch {\n    break;\n  }\n  if (Array.isArray(runItems)) {\n    for (const item of runItems) {\n      const r = item?.json;\n      if (!r || !r.normalizedDomain || r.isDuplicateVariant) continue;\n      const key = String(r.normalizedDomain).toLowerCase();\n      if (seenDomains.has(key)) continue;\n      seenDomains.add(key);\n      rows.push(r);\n    }\n  }\n  try {\n    const sheetItems = $('Upsert Enriched Lead Row (Google Sheets)').all(0, runIdx);\n    if (Array.isArray(sheetItems)) {\n      for (const s of sheetItems) {\n        const err = s?.json?.error;\n        if (err) {\n          sheetWriteErrorCount += 1;\n          if (!sheetWriteErrorSample) {\n            sheetWriteErrorSample = typeof err === 'string' ? err : (err.message || JSON.stringify(err));\n          }\n        }\n      }\n    }\n  } catch {\n    // Upsert node not reached for this runIndex\n  }\n}\n\nconst hot = rows.filter((r) => r.route === 'hot_lead');\nconst nurture = rows.filter((r) => r.route === 'nurture');\nconst failed = rows.filter((r) => r.route === 'failed');\nconst billingLimited = failed.filter((r) => r.failureType === 'billing_limit_reached');\nconst apiErrors = failed.filter((r) => r.failureType === 'api_error');\nconst unreachable = failed.filter((r) => r.failureType !== 'api_error' && r.failureType !== 'billing_limit_reached');\nconst reachable = rows.filter((r) => r.route !== 'failed');\nconst partialBillingLimited = reachable.filter((r) => r.billingLimitHit === true);\nconst partialApiErrors = reachable.filter((r) => r.partialApiError === true);\nconst totalBillingLimitAffected = billingLimited.length + partialBillingLimited.length;\nconst totalApiErrorAffected = apiErrors.length + partialApiErrors.length;\n\nconst avg = (arr, key) => {\n  const vals = arr.map((x) => x[key]).filter((v) => typeof v === 'number' && Number.isFinite(v));\n  return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;\n};\nconst fmt = (v) => (typeof v === 'number' ? `${v}/100` : 'N/A');\n\nconst avgOpp = avg(reachable, 'opportunityScore');\nconst avgAi = avg(reachable, 'aiReadinessScore');\nconst avgEmail = avg(reachable, 'emailSecurityScore');\n\nconst topHot = [...hot]\n  .sort((a, b) => (b.opportunityScore ?? 0) - (a.opportunityScore ?? 0))\n  .slice(0, 10)\n  .map((r) => `• *${escapeSlack(r.normalizedDomain)}*${r.company ? ` (${escapeSlack(r.company)})` : ''} — Opp: ${r.opportunityScore}/100 | CMS: ${escapeSlack(r.cms)} | DMARC: ${escapeSlack(r.dmarcPolicy)} | AI: ${fmt(r.aiReadinessScore)}`);\n\nconst breakdownParts = [\n  `Hot Leads: ${hot.length}`,\n  `Nurture: ${nurture.length}`,\n  `Unreachable ($0): ${unreachable.length}`,\n];\nif (billingLimited.length) breakdownParts.push(`Billing Cap: ${billingLimited.length}`);\nif (partialBillingLimited.length) breakdownParts.push(`Partial (Billing Cap): ${partialBillingLimited.length}`);\nif (apiErrors.length) breakdownParts.push(`API Errors: ${apiErrors.length}`);\nif (partialApiErrors.length) breakdownParts.push(`Partial (API Error): ${partialApiErrors.length}`);\nif (sheetWriteErrorCount) breakdownParts.push(`Google Sheets Write Errors: ${sheetWriteErrorCount}`);\n\nconst lines = [\n  `*Bulk B2B Domain Enrichment Complete*`,\n  `• Processed: *${rows.length}* unique domains across *${expectedBatches}* batch(es) (Invalid skipped: ${firstBatch.invalidCount || 0})`,\n  `• Breakdown: ${breakdownParts.join(' | ')}`,\n  `• Averages: Opportunity ${fmt(avgOpp)} | AI-Readiness ${fmt(avgAi)} | Email Security ${fmt(avgEmail)}`,\n];\nif (totalBillingLimitAffected > 0) {\n  lines.push(`• *Action Needed (Billing Cap):* ${totalBillingLimitAffected} domain(s) hit Apify's Pay-Per-Event cap (${billingLimited.length} marked \\`billing_limit_retry\\`, ${partialBillingLimited.length} marked \\`partial_billing_limit_retry\\`). Raise your limit in Apify Console -> Billing -> Limits and reset those rows to \\`pending\\`.`);\n}\nif (totalApiErrorAffected > 0) {\n  lines.push(`• *Action Needed (API Errors):* ${totalApiErrorAffected} domain(s) hit upstream API errors (${apiErrors.length} marked \\`api_error_retry\\`, ${partialApiErrors.length} marked \\`partial_api_error_retry\\`). Inspect the \\`errors\\` column and re-run affected rows.`);\n}\nif (sheetWriteErrorCount > 0) {\n  lines.push(`• *Warning (Google Sheets Upsert):* ${sheetWriteErrorCount} write error(s) occurred while saving rows back to Google Sheets (${escapeSlack(sheetWriteErrorSample).slice(0, 220)}). Verify OAuth permissions and sheet headers.`);\n}\nif (exactDuplicateRows > 0) {\n  lines.push(`• *Cleanup Tip:* ${exactDuplicateRows} exact-duplicate pending row(s) found in Google Sheets. Remove duplicate rows so scheduled runs do not re-process them.`);\n}\nif (topHot.length > 0) {\n  lines.push(`\\n*Top Hot Leads (up to 10):*\\n${topHot.join('\\n')}`);\n}\n\nconst rawSummary = lines.join('\\n');\nconst summaryMarkdown = rawSummary.length > 3800 ? `${rawSummary.slice(0, 3797)}...` : rawSummary;\n\nreturn [\n  {\n    json: {\n      totalProcessed: rows.length,\n      totalBatches: expectedBatches,\n      invalidCount: firstBatch.invalidCount || 0,\n      exactDuplicateRows,\n      hotLeadCount: hot.length,\n      nurtureCount: nurture.length,\n      unreachableCount: unreachable.length,\n      billingLimitCount: totalBillingLimitAffected,\n      partialBillingLimitCount: partialBillingLimited.length,\n      apiErrorCount: apiErrors.length,\n      partialApiErrorCount: partialApiErrors.length,\n      sheetWriteErrorCount,\n      avgOpportunityScore: avgOpp,\n      avgAiReadinessScore: avgAi,\n      avgEmailSecurityScore: avgEmail,\n      summaryMarkdown,\n    },\n  },\n];"
-      },
       "id": "lg-code-summary",
-      "name": "Compile Bulk Run Summary",
+      "name": "Build Bulk Run Summary",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
         1640,
         -100
-      ]
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const firstBatch = $('Process and Chunk Leads').first()?.json || {};\nconst expectedBatches = Math.max(1, Number(firstBatch.totalBatches) || 1);\nconst exactDuplicateRows = Number(firstBatch.exactDuplicateRows) || 0;\n\nconst escapeSlack = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\\r\\n]+/g, ' ').trim();\n\n// Aggregate directly from 'Join Batch, Score & Prepare CRM Rows' across every loop runIndex\n// and also inspect 'Upsert Enriched Lead Row (Google Sheets)' for any write errors.\nconst rows = [];\nconst seenDomains = new Set();\nlet sheetWriteErrorCount = 0;\nlet sheetWriteErrorSample = '';\n\nfor (let runIdx = 0; runIdx < expectedBatches; runIdx++) {\n  let runItems;\n  try {\n    runItems = $('Score and Prepare CRM Data').all(0, runIdx);\n  } catch {\n    break;\n  }\n  if (Array.isArray(runItems)) {\n    for (const item of runItems) {\n      const r = item?.json;\n      if (!r || !r.normalizedDomain || r.isDuplicateVariant) continue;\n      const key = String(r.normalizedDomain).toLowerCase();\n      if (seenDomains.has(key)) continue;\n      seenDomains.add(key);\n      rows.push(r);\n    }\n  }\n  try {\n    const sheetItems = $('Update Enriched Lead Row in Sheets').all(0, runIdx);\n    if (Array.isArray(sheetItems)) {\n      for (const s of sheetItems) {\n        const err = s?.json?.error;\n        if (err) {\n          sheetWriteErrorCount += 1;\n          if (!sheetWriteErrorSample) {\n            sheetWriteErrorSample = typeof err === 'string' ? err : (err.message || JSON.stringify(err));\n          }\n        }\n      }\n    }\n  } catch {\n    // Upsert node not reached for this runIndex\n  }\n}\n\nconst hot = rows.filter((r) => r.route === 'hot_lead');\nconst nurture = rows.filter((r) => r.route === 'nurture');\nconst failed = rows.filter((r) => r.route === 'failed');\nconst billingLimited = failed.filter((r) => r.failureType === 'billing_limit_reached');\nconst apiErrors = failed.filter((r) => r.failureType === 'api_error');\nconst unreachable = failed.filter((r) => r.failureType !== 'api_error' && r.failureType !== 'billing_limit_reached');\nconst reachable = rows.filter((r) => r.route !== 'failed');\nconst partialBillingLimited = reachable.filter((r) => r.billingLimitHit === true);\nconst partialApiErrors = reachable.filter((r) => r.partialApiError === true);\nconst totalBillingLimitAffected = billingLimited.length + partialBillingLimited.length;\nconst totalApiErrorAffected = apiErrors.length + partialApiErrors.length;\n\nconst avg = (arr, key) => {\n  const vals = arr.map((x) => x[key]).filter((v) => typeof v === 'number' && Number.isFinite(v));\n  return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;\n};\nconst fmt = (v) => (typeof v === 'number' ? `${v}/100` : 'N/A');\n\nconst avgOpp = avg(reachable, 'opportunityScore');\nconst avgAi = avg(reachable, 'aiReadinessScore');\nconst avgEmail = avg(reachable, 'emailSecurityScore');\n\nconst topHot = [...hot]\n  .sort((a, b) => (b.opportunityScore ?? 0) - (a.opportunityScore ?? 0))\n  .slice(0, 10)\n  .map((r) => `• *${escapeSlack(r.normalizedDomain)}*${r.company ? ` (${escapeSlack(r.company)})` : ''} — Opp: ${r.opportunityScore}/100 | CMS: ${escapeSlack(r.cms)} | DMARC: ${escapeSlack(r.dmarcPolicy)} | AI: ${fmt(r.aiReadinessScore)}`);\n\nconst breakdownParts = [\n  `Hot Leads: ${hot.length}`,\n  `Nurture: ${nurture.length}`,\n  `Unreachable ($0): ${unreachable.length}`,\n];\nif (billingLimited.length) breakdownParts.push(`Billing Cap: ${billingLimited.length}`);\nif (partialBillingLimited.length) breakdownParts.push(`Partial (Billing Cap): ${partialBillingLimited.length}`);\nif (apiErrors.length) breakdownParts.push(`API Errors: ${apiErrors.length}`);\nif (partialApiErrors.length) breakdownParts.push(`Partial (API Error): ${partialApiErrors.length}`);\nif (sheetWriteErrorCount) breakdownParts.push(`Google Sheets Write Errors: ${sheetWriteErrorCount}`);\n\nconst lines = [\n  `*Bulk B2B Domain Enrichment Complete*`,\n  `• Processed: *${rows.length}* unique domains across *${expectedBatches}* batch(es) (Invalid skipped: ${firstBatch.invalidCount || 0})`,\n  `• Breakdown: ${breakdownParts.join(' | ')}`,\n  `• Averages: Opportunity ${fmt(avgOpp)} | AI-Readiness ${fmt(avgAi)} | Email Security ${fmt(avgEmail)}`,\n];\nif (totalBillingLimitAffected > 0) {\n  lines.push(`• *Action Needed (Billing Cap):* ${totalBillingLimitAffected} domain(s) hit Apify's Pay-Per-Event cap (${billingLimited.length} marked \\`billing_limit_retry\\`, ${partialBillingLimited.length} marked \\`partial_billing_limit_retry\\`). Raise your limit in Apify Console -> Billing -> Limits and reset those rows to \\`pending\\`.`);\n}\nif (totalApiErrorAffected > 0) {\n  lines.push(`• *Action Needed (API Errors):* ${totalApiErrorAffected} domain(s) hit upstream API errors (${apiErrors.length} marked \\`api_error_retry\\`, ${partialApiErrors.length} marked \\`partial_api_error_retry\\`). Inspect the \\`errors\\` column and re-run affected rows.`);\n}\nif (sheetWriteErrorCount > 0) {\n  lines.push(`• *Warning (Google Sheets Upsert):* ${sheetWriteErrorCount} write error(s) occurred while saving rows back to Google Sheets (${escapeSlack(sheetWriteErrorSample).slice(0, 220)}). Verify OAuth permissions and sheet headers.`);\n}\nif (exactDuplicateRows > 0) {\n  lines.push(`• *Cleanup Tip:* ${exactDuplicateRows} exact-duplicate pending row(s) found in Google Sheets. Remove duplicate rows so scheduled runs do not re-process them.`);\n}\nif (topHot.length > 0) {\n  lines.push(`\\n*Top Hot Leads (up to 10):*\\n${topHot.join('\\n')}`);\n}\n\nconst rawSummary = lines.join('\\n');\nconst summaryMarkdown = rawSummary.length > 3800 ? `${rawSummary.slice(0, 3797)}...` : rawSummary;\n\nreturn [\n  {\n    json: {\n      totalProcessed: rows.length,\n      totalBatches: expectedBatches,\n      invalidCount: firstBatch.invalidCount || 0,\n      exactDuplicateRows,\n      hotLeadCount: hot.length,\n      nurtureCount: nurture.length,\n      unreachableCount: unreachable.length,\n      billingLimitCount: totalBillingLimitAffected,\n      partialBillingLimitCount: partialBillingLimited.length,\n      apiErrorCount: apiErrors.length,\n      partialApiErrorCount: partialApiErrors.length,\n      sheetWriteErrorCount,\n      avgOpportunityScore: avgOpp,\n      avgAiReadinessScore: avgAi,\n      avgEmailSecurityScore: avgEmail,\n      summaryMarkdown,\n    },\n  },\n];"
+      },
+      "typeVersion": 2
     },
     {
-      "parameters": {
-        "authentication": "oAuth2",
-        "select": "channel",
-        "channelId": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.slackChannelId }}",
-          "mode": "id"
-        },
-        "text": "={{ $json.summaryMarkdown }}",
-        "otherOptions": {
-          "includeLinkToWorkflow": false
-        }
-      },
       "id": "lg-slack-summary",
-      "name": "Post Bulk Run Summary (Slack)",
+      "name": "Send Bulk Summary to Slack",
       "type": "n8n-nodes-base.slack",
-      "typeVersion": 2.2,
+      "onError": "continueRegularOutput",
       "position": [
         1980,
         -100
       ],
-      "onError": "continueRegularOutput",
+      "parameters": {
+        "text": "={{ $json.summaryMarkdown }}",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Set Pipeline Configurations').first().json.slackChannelId }}"
+        },
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        },
+        "authentication": "oAuth2"
+      },
       "credentials": {
         "slackOAuth2Api": {
           "id": "SLACK_OAUTH2_CRED",
           "name": "Slack account"
         }
-      }
+      },
+      "typeVersion": 2.2
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const firstBatch = $('Validate, Deduplicate & Chunk (50/Batch)').first()?.json || {};\nconst expectedBatches = Math.max(1, Number(firstBatch.totalBatches) || 1);\nconst rawMax = firstBatch.maxAiDraftsPerRun;\nconst parsedMax = (rawMax === null || rawMax === undefined || rawMax === '') ? 10 : Number(rawMax);\nconst maxAiDraftsPerRun = Number.isFinite(parsedMax) ? Math.max(0, Math.min(50, Math.trunc(parsedMax))) : 10;\nconst enableAiDrafts = firstBatch.enableAiDrafts === undefined ? true : Boolean(firstBatch.enableAiDrafts);\n\nif (maxAiDraftsPerRun === 0) {\n  return [{ json: { hasHotLeads: false, enableAiDrafts } }];\n}\n\nconst hotLeads = [];\nconst seenDomains = new Set();\nfor (let runIdx = 0; runIdx < expectedBatches; runIdx++) {\n  let runItems;\n  try {\n    runItems = $('Join Batch, Score & Prepare CRM Rows').all(0, runIdx);\n  } catch {\n    break;\n  }\n  if (!Array.isArray(runItems) || runItems.length === 0) continue;\n  for (const item of runItems) {\n    const r = item?.json;\n    if (!r || !r.normalizedDomain || r.route !== 'hot_lead' || r.isDuplicateVariant) continue;\n    const key = String(r.normalizedDomain).toLowerCase();\n    if (seenDomains.has(key)) continue;\n    seenDomains.add(key);\n    hotLeads.push(r);\n  }\n}\n\nhotLeads.sort((a, b) => (b.opportunityScore ?? 0) - (a.opportunityScore ?? 0));\nconst selected = hotLeads.slice(0, maxAiDraftsPerRun);\n\nif (selected.length === 0) {\n  return [{ json: { hasHotLeads: false, enableAiDrafts } }];\n}\n\nreturn selected.map((lead) => {\n  const safe = (v) => String(v ?? '').replace(/[{}]/g, '').trim();\n  const llmPromptContext = [\n    `Domain: ${safe(lead.normalizedDomain)}${lead.company ? ` (${safe(lead.company)})` : ''}`,\n    `Opportunity Score: ${lead.opportunityScore}/100`,\n    `CMS / CDN: ${safe(lead.cms)} / ${safe(lead.cdn)}${lead.shopifyTheme ? ` (Shopify theme: ${safe(lead.shopifyTheme)})` : ''}`,\n    `Mail / SPF / DMARC: ${safe(lead.mailProvider)} | SPF=${safe(lead.spfPolicy)} | DMARC=${safe(lead.dmarcPolicy)}`,\n    `TLS Days Until Expiry: ${lead.sslDaysUntilExpiry === null || lead.sslDaysUntilExpiry === '' ? 'N/A' : lead.sslDaysUntilExpiry}`,\n    `AI-Readiness Score: ${lead.aiReadinessScore === null || lead.aiReadinessScore === '' ? 'N/A' : `${lead.aiReadinessScore}/100`}`,\n    `/llms.txt: exists=${lead.llmsTxtExists === null || lead.llmsTxtExists === '' ? 'N/A' : String(lead.llmsTxtExists)}, platformDefault=${lead.llmsTxtIsPlatformDefault === null || lead.llmsTxtIsPlatformDefault === '' ? 'N/A' : String(lead.llmsTxtIsPlatformDefault)}`,\n    `Broken Sitemap URLs: ${lead.brokenUrlCount === null || lead.brokenUrlCount === '' ? 'N/A' : lead.brokenUrlCount}`,\n    `Verified Gaps: ${safe(lead.salesTalkingPoints)}`,\n  ].join('\\n');\n  return {\n    json: {\n      hasHotLeads: true,\n      enableAiDrafts,\n      ...lead,\n      llmPromptContext,\n    },\n  };\n});"
-      },
       "id": "lg-code-select-hot",
-      "name": "Select Top Hot Leads (Capped)",
+      "name": "Identify Top Hot Leads",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
         2420,
         -180
-      ]
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const firstBatch = $('Process and Chunk Leads').first()?.json || {};\nconst expectedBatches = Math.max(1, Number(firstBatch.totalBatches) || 1);\nconst rawMax = firstBatch.maxAiDraftsPerRun;\nconst parsedMax = (rawMax === null || rawMax === undefined || rawMax === '') ? 10 : Number(rawMax);\nconst maxAiDraftsPerRun = Number.isFinite(parsedMax) ? Math.max(0, Math.min(50, Math.trunc(parsedMax))) : 10;\nconst enableAiDrafts = firstBatch.enableAiDrafts === undefined ? true : Boolean(firstBatch.enableAiDrafts);\n\nif (maxAiDraftsPerRun === 0) {\n  return [{ json: { hasHotLeads: false, enableAiDrafts } }];\n}\n\nconst hotLeads = [];\nconst seenDomains = new Set();\nfor (let runIdx = 0; runIdx < expectedBatches; runIdx++) {\n  let runItems;\n  try {\n    runItems = $('Score and Prepare CRM Data').all(0, runIdx);\n  } catch {\n    break;\n  }\n  if (!Array.isArray(runItems) || runItems.length === 0) continue;\n  for (const item of runItems) {\n    const r = item?.json;\n    if (!r || !r.normalizedDomain || r.route !== 'hot_lead' || r.isDuplicateVariant) continue;\n    const key = String(r.normalizedDomain).toLowerCase();\n    if (seenDomains.has(key)) continue;\n    seenDomains.add(key);\n    hotLeads.push(r);\n  }\n}\n\nhotLeads.sort((a, b) => (b.opportunityScore ?? 0) - (a.opportunityScore ?? 0));\nconst selected = hotLeads.slice(0, maxAiDraftsPerRun);\n\nif (selected.length === 0) {\n  return [{ json: { hasHotLeads: false, enableAiDrafts } }];\n}\n\nreturn selected.map((lead) => {\n  const safe = (v) => String(v ?? '').replace(/[{}]/g, '').trim();\n  const llmPromptContext = [\n    `Domain: ${safe(lead.normalizedDomain)}${lead.company ? ` (${safe(lead.company)})` : ''}`,\n    `Opportunity Score: ${lead.opportunityScore}/100`,\n    `CMS / CDN: ${safe(lead.cms)} / ${safe(lead.cdn)}${lead.shopifyTheme ? ` (Shopify theme: ${safe(lead.shopifyTheme)})` : ''}`,\n    `Mail / SPF / DMARC: ${safe(lead.mailProvider)} | SPF=${safe(lead.spfPolicy)} | DMARC=${safe(lead.dmarcPolicy)}`,\n    `TLS Days Until Expiry: ${lead.sslDaysUntilExpiry === null || lead.sslDaysUntilExpiry === '' ? 'N/A' : lead.sslDaysUntilExpiry}`,\n    `AI-Readiness Score: ${lead.aiReadinessScore === null || lead.aiReadinessScore === '' ? 'N/A' : `${lead.aiReadinessScore}/100`}`,\n    `/llms.txt: exists=${lead.llmsTxtExists === null || lead.llmsTxtExists === '' ? 'N/A' : String(lead.llmsTxtExists)}, platformDefault=${lead.llmsTxtIsPlatformDefault === null || lead.llmsTxtIsPlatformDefault === '' ? 'N/A' : String(lead.llmsTxtIsPlatformDefault)}`,\n    `Broken Sitemap URLs: ${lead.brokenUrlCount === null || lead.brokenUrlCount === '' ? 'N/A' : lead.brokenUrlCount}`,\n    `Verified Gaps: ${safe(lead.salesTalkingPoints)}`,\n  ].join('\\n');\n  return {\n    json: {\n      hasHotLeads: true,\n      enableAiDrafts,\n      ...lead,\n      llmPromptContext,\n    },\n  };\n});"
+      },
+      "typeVersion": 2
     },
     {
+      "id": "lg-if-hot-leads",
+      "name": "If Hot Leads Available",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2660,
+        -180
+      ],
       "parameters": {
         "conditions": {
           "options": {
-            "caseSensitive": true,
+            "version": 2,
             "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
+            "caseSensitive": true,
+            "typeValidation": "strict"
           },
+          "combinator": "and",
           "conditions": [
             {
               "id": "lg-cond-hot-leads",
-              "leftValue": "={{ $json.hasHotLeads }}",
-              "rightValue": true,
               "operator": {
                 "type": "boolean",
                 "operation": "equals"
-              }
+              },
+              "leftValue": "={{ $json.hasHotLeads }}",
+              "rightValue": true
             }
-          ],
-          "combinator": "and"
+          ]
         }
       },
-      "id": "lg-if-hot-leads",
-      "name": "Has Hot Leads?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2660,
-        -180
-      ]
+      "typeVersion": 2.2
     },
     {
-      "parameters": {},
       "id": "lg-noop-no-hot",
-      "name": "No Hot Leads Found",
+      "name": "No Hot Leads Detected",
       "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
       "position": [
         2660,
         0
-      ]
+      ],
+      "parameters": {},
+      "typeVersion": 1
     },
     {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "lg-cond-enable-ai",
-              "leftValue": "={{ $json.enableAiDrafts }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        }
-      },
       "id": "lg-if-enable-ai",
-      "name": "Use OpenAI Drafts?",
+      "name": "If Enable OpenAI Drafts",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
       "position": [
         2900,
         -180
-      ]
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "lg-cond-enable-ai",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.enableAiDrafts }}",
+              "rightValue": true
+            }
+          ]
+        }
+      },
+      "typeVersion": 2.2
     },
     {
+      "id": "lg-llm-chain",
+      "name": "Generate Technical Audit Note",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "onError": "continueRegularOutput",
+      "position": [
+        3160,
+        -240
+      ],
       "parameters": {
-        "promptType": "define",
         "text": "=Draft a concise, strictly Non-PII B2B technical audit note (max 85 words, 3-4 sentences, plain text) for the website team based ONLY on these verified public technical signals:\n\n{{ $json.llmPromptContext }}",
         "messages": {
           "messageValues": [
@@ -697,19 +983,19 @@
               "message": "You are a senior B2B technical SEO and web-infrastructure advisor. Write factual, concise, strictly Non-PII technical audit outreach notes based ONLY on the provided public DNS, TLS, HTTP, and AI-readiness metrics. Rules: (1) Never invent or include personal names, email addresses, phone numbers, street addresses, or placeholder brackets like [Name]. (2) Cite only verified gaps from the input. (3) Keep it under 85 words, helpful, and non-salesy."
             }
           ]
-        }
+        },
+        "promptType": "define"
       },
-      "id": "lg-llm-chain",
-      "name": "Draft Non-PII Technical Audit Note",
-      "type": "@n8n/n8n-nodes-langchain.chainLlm",
-      "typeVersion": 1.4,
-      "position": [
-        3160,
-        -240
-      ],
-      "onError": "continueRegularOutput"
+      "typeVersion": 1.4
     },
     {
+      "id": "lg-openai-chat",
+      "name": "OpenAI GPT-4o Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        3200,
+        0
+      ],
       "parameters": {
         "model": {
           "__rl": true,
@@ -722,371 +1008,380 @@
           "temperature": 0.3
         }
       },
-      "id": "lg-openai-chat",
-      "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        3200,
-        0
-      ],
       "credentials": {
         "openAiApi": {
           "id": "OPENAI_API_CRED",
           "name": "OpenAI account"
         }
-      }
+      },
+      "typeVersion": 1.2
     },
     {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const leads = $('Has Hot Leads?').all().map((i) => i.json || {});\nconst llmItems = $input.all().map((i) => i.json || {});\n\nconst redactPii = (str) => String(str || '')\n  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[redacted]')\n  .replace(/(?:\\+\\d{1,3}[\\s.-]?)?(?:\\(\\d{2,4}\\)|\\d{2,4})[\\s.-]\\d{2,4}[\\s.-]\\d{3,6}/g, '[redacted]')\n  .replace(/\\[(?:your\\s+)?(?:name|recipient|contact|first\\s+name|last\\s+name|sender|email|phone)\\]/gi, 'website team')\n  .trim();\n\nconst escapeSlack = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\\r\\n]+/g, ' ').trim();\n\nconst extractLlmText = (item) => {\n  if (!item || item.error) return '';\n  if (typeof item.text === 'string' && item.text.trim()) return item.text.trim();\n  if (typeof item.response === 'string' && item.response.trim()) return item.response.trim();\n  if (item.response && typeof item.response.text === 'string' && item.response.text.trim()) return item.response.text.trim();\n  if (typeof item.output === 'string' && item.output.trim()) return item.output.trim();\n  return '';\n};\n\nconst out = [];\nfor (let idx = 0; idx < leads.length; idx++) {\n  const lead = leads[idx];\n  if (!lead || !lead.normalizedDomain) continue;\n  const llm = llmItems[idx] || {};\n  const aiEnabled = lead.enableAiDrafts !== false;\n  const rawText = aiEnabled ? extractLlmText(llm) : '';\n\n  const fallbackDraft = `Public technical audit for ${lead.normalizedDomain} (${lead.cms} / ${lead.cdn}) flagged key gaps: ${lead.salesTalkingPoints}. Addressing DMARC enforcement, TLS hygiene, and custom /llms.txt AI-readiness typically improves deliverability and AI search visibility without invasive site changes.`;\n  const aiOutreachDraft = (rawText ? redactPii(rawText) : fallbackDraft).slice(0, 900);\n  const aiDraftSource = rawText ? 'openai' : (aiEnabled ? 'deterministic_fallback' : 'deterministic_brief');\n\n  const fmtScore = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v}/100` : 'N/A');\n  const rawAlert = [\n    `*Hot B2B Lead Detected:* \\`${escapeSlack(lead.normalizedDomain)}\\`${lead.company ? ` (${escapeSlack(lead.company)})` : ''} — *Opportunity ${lead.opportunityScore}/100*`,\n    `• Stack: ${escapeSlack(lead.cms)}${lead.shopifyTheme ? ` (${escapeSlack(lead.shopifyTheme)})` : ''} | CDN: ${escapeSlack(lead.cdn)}${lead.adPixels ? ` | Pixels: ${escapeSlack(lead.adPixels)}` : ''}`,\n    `• Security & AI: DMARC=\\`${escapeSlack(lead.dmarcPolicy)}\\`, SPF=\\`${escapeSlack(lead.spfPolicy)}\\`, SSL=${lead.sslDaysUntilExpiry === null || lead.sslDaysUntilExpiry === '' ? 'N/A' : `${lead.sslDaysUntilExpiry}d`}, AI-Readiness=${fmtScore(lead.aiReadinessScore)}, /llms.txt=${lead.llmsTxtExists === null || lead.llmsTxtExists === '' ? 'N/A' : String(lead.llmsTxtExists)}`,\n    `• Gaps: ${escapeSlack(lead.salesTalkingPoints)}`,\n    `• Non-PII Audit Note (${aiDraftSource}): ${escapeSlack(aiOutreachDraft)}`,\n  ].join('\\n');\n  const slackAlertText = rawAlert.length > 3800 ? `${rawAlert.slice(0, 3797)}...` : rawAlert;\n\n  out.push({\n    json: {\n      domain: lead.domain,\n      normalizedDomain: lead.normalizedDomain,\n      company: lead.company || '',\n      opportunityScore: lead.opportunityScore,\n      aiDraftSource,\n      aiOutreachDraft,\n      slackAlertText,\n    },\n  });\n}\n\nreturn out;"
-      },
       "id": "lg-code-merge-draft",
-      "name": "Merge AI Draft & Format Slack Alert",
+      "name": "Format AI Draft for Slack",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
         3540,
         -180
-      ]
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const leads = $('If Hot Leads Available').all().map((i) => i.json || {});\nconst llmItems = $input.all().map((i) => i.json || {});\n\nconst redactPii = (str) => String(str || '')\n  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[redacted]')\n  .replace(/(?:\\+\\d{1,3}[\\s.-]?)?(?:\\(\\d{2,4}\\)|\\d{2,4})[\\s.-]\\d{2,4}[\\s.-]\\d{3,6}/g, '[redacted]')\n  .replace(/\\[(?:your\\s+)?(?:name|recipient|contact|first\\s+name|last\\s+name|sender|email|phone)\\]/gi, 'website team')\n  .trim();\n\nconst escapeSlack = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\\r\\n]+/g, ' ').trim();\n\nconst extractLlmText = (item) => {\n  if (!item || item.error) return '';\n  if (typeof item.text === 'string' && item.text.trim()) return item.text.trim();\n  if (typeof item.response === 'string' && item.response.trim()) return item.response.trim();\n  if (item.response && typeof item.response.text === 'string' && item.response.text.trim()) return item.response.text.trim();\n  if (typeof item.output === 'string' && item.output.trim()) return item.output.trim();\n  return '';\n};\n\nconst out = [];\nfor (let idx = 0; idx < leads.length; idx++) {\n  const lead = leads[idx];\n  if (!lead || !lead.normalizedDomain) continue;\n  const llm = llmItems[idx] || {};\n  const aiEnabled = lead.enableAiDrafts !== false;\n  const rawText = aiEnabled ? extractLlmText(llm) : '';\n\n  const fallbackDraft = `Public technical audit for ${lead.normalizedDomain} (${lead.cms} / ${lead.cdn}) flagged key gaps: ${lead.salesTalkingPoints}. Addressing DMARC enforcement, TLS hygiene, and custom /llms.txt AI-readiness typically improves deliverability and AI search visibility without invasive site changes.`;\n  const aiOutreachDraft = (rawText ? redactPii(rawText) : fallbackDraft).slice(0, 900);\n  const aiDraftSource = rawText ? 'openai' : (aiEnabled ? 'deterministic_fallback' : 'deterministic_brief');\n\n  const fmtScore = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v}/100` : 'N/A');\n  const rawAlert = [\n    `*Hot B2B Lead Detected:* \\`${escapeSlack(lead.normalizedDomain)}\\`${lead.company ? ` (${escapeSlack(lead.company)})` : ''} — *Opportunity ${lead.opportunityScore}/100*`,\n    `• Stack: ${escapeSlack(lead.cms)}${lead.shopifyTheme ? ` (${escapeSlack(lead.shopifyTheme)})` : ''} | CDN: ${escapeSlack(lead.cdn)}${lead.adPixels ? ` | Pixels: ${escapeSlack(lead.adPixels)}` : ''}`,\n    `• Security & AI: DMARC=\\`${escapeSlack(lead.dmarcPolicy)}\\`, SPF=\\`${escapeSlack(lead.spfPolicy)}\\`, SSL=${lead.sslDaysUntilExpiry === null || lead.sslDaysUntilExpiry === '' ? 'N/A' : `${lead.sslDaysUntilExpiry}d`}, AI-Readiness=${fmtScore(lead.aiReadinessScore)}, /llms.txt=${lead.llmsTxtExists === null || lead.llmsTxtExists === '' ? 'N/A' : String(lead.llmsTxtExists)}`,\n    `• Gaps: ${escapeSlack(lead.salesTalkingPoints)}`,\n    `• Non-PII Audit Note (${aiDraftSource}): ${escapeSlack(aiOutreachDraft)}`,\n  ].join('\\n');\n  const slackAlertText = rawAlert.length > 3800 ? `${rawAlert.slice(0, 3797)}...` : rawAlert;\n\n  out.push({\n    json: {\n      domain: lead.domain,\n      normalizedDomain: lead.normalizedDomain,\n      company: lead.company || '',\n      opportunityScore: lead.opportunityScore,\n      aiDraftSource,\n      aiOutreachDraft,\n      slackAlertText,\n    },\n  });\n}\n\nreturn out;"
+      },
+      "typeVersion": 2
     },
     {
-      "parameters": {
-        "operation": "appendOrUpdate",
-        "documentId": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.googleSheetId }}",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.sheetTabName }}",
-          "mode": "name"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "domain": "={{ $json.domain }}",
-            "aiOutreachDraft": "={{ $json.aiOutreachDraft }}"
-          },
-          "matchingColumns": [
-            "domain"
-          ],
-          "schema": [
-            { "id": "domain", "displayName": "domain", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "aiOutreachDraft", "displayName": "aiOutreachDraft", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": false }
-          ]
-        },
-        "options": {}
-      },
       "id": "lg-sheets-save-draft",
-      "name": "Save AI Draft to Sheet (Google Sheets)",
+      "name": "Save AI Draft to Google Sheets",
       "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
       "position": [
         3880,
         -250
       ],
-      "onError": "continueRegularOutput",
+      "parameters": {
+        "columns": {
+          "value": {
+            "domain": "={{ $json.domain }}",
+            "aiOutreachDraft": "={{ $json.aiOutreachDraft }}"
+          },
+          "schema": [
+            {
+              "id": "domain",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "domain",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "aiOutreachDraft",
+              "type": "string",
+              "display": true,
+              "required": false,
+              "displayName": "aiOutreachDraft",
+              "defaultMatch": false,
+              "canBeUsedToMatch": false
+            }
+          ],
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "domain"
+          ]
+        },
+        "options": {},
+        "operation": "appendOrUpdate",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Set Pipeline Configurations').first().json.sheetTabName }}"
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Set Pipeline Configurations').first().json.googleSheetId }}"
+        }
+      },
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "GOOGLE_SHEETS_OAUTH2_CRED",
           "name": "Google Sheets account"
         }
-      }
+      },
+      "typeVersion": 4.5
     },
     {
-      "parameters": {
-        "authentication": "oAuth2",
-        "select": "channel",
-        "channelId": {
-          "__rl": true,
-          "value": "={{ $('Pipeline Settings').first().json.slackChannelId }}",
-          "mode": "id"
-        },
-        "text": "={{ $json.slackAlertText }}",
-        "otherOptions": {
-          "includeLinkToWorkflow": false
-        }
-      },
       "id": "lg-slack-hot-alert",
-      "name": "Send Hot-Lead Alert (Slack)",
+      "name": "Alert Hot Leads on Slack",
       "type": "n8n-nodes-base.slack",
-      "typeVersion": 2.2,
+      "onError": "continueRegularOutput",
       "position": [
         3880,
         -50
       ],
-      "onError": "continueRegularOutput",
+      "parameters": {
+        "text": "={{ $json.slackAlertText }}",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Set Pipeline Configurations').first().json.slackChannelId }}"
+        },
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        },
+        "authentication": "oAuth2"
+      },
       "credentials": {
         "slackOAuth2Api": {
           "id": "SLACK_OAUTH2_CRED",
           "name": "Slack account"
         }
-      }
+      },
+      "typeVersion": 2.2
     }
   ],
   "connections": {
-    "Daily Schedule Trigger": {
+    "If Hot Leads Available": {
       "main": [
         [
           {
-            "node": "Pipeline Settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Manual Test Trigger": {
-      "main": [
-        [
-          {
-            "node": "Pipeline Settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Pipeline Settings": {
-      "main": [
-        [
-          {
-            "node": "Read Pending Leads (Google Sheets)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Pending Leads (Google Sheets)": {
-      "main": [
-        [
-          {
-            "node": "Validate, Deduplicate & Chunk (50/Batch)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Validate, Deduplicate & Chunk (50/Batch)": {
-      "main": [
-        [
-          {
-            "node": "Has Valid Pending Leads?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Has Valid Pending Leads?": {
-      "main": [
-        [
-          {
-            "node": "Loop Over 50-Domain Batches",
+            "node": "If Enable OpenAI Drafts",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Is Google Sheets Read Error?",
+            "node": "No Hot Leads Detected",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Is Google Sheets Read Error?": {
-      "main": [
-        [
-          {
-            "node": "Fail on Google Sheets Read Error",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "No Valid Pending Leads ($0 Spent)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Loop Over 50-Domain Batches": {
-      "main": [
-        [
-          {
-            "node": "Compile Bulk Run Summary",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Select Top Hot Leads (Capped)",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Enrich Tech-Stack, DMARC, SSL & RDAP",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Enrich Tech-Stack, DMARC, SSL & RDAP": {
-      "main": [
-        [
-          {
-            "node": "Audit AI-Readiness, llms.txt & SEO",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Audit AI-Readiness, llms.txt & SEO": {
-      "main": [
-        [
-          {
-            "node": "Join Batch, Score & Prepare CRM Rows",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Join Batch, Score & Prepare CRM Rows": {
-      "main": [
-        [
-          {
-            "node": "Upsert Enriched Lead Row (Google Sheets)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upsert Enriched Lead Row (Google Sheets)": {
-      "main": [
-        [
-          {
-            "node": "Batch Cooldown (1s)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Batch Cooldown (1s)": {
-      "main": [
-        [
-          {
-            "node": "Loop Over 50-Domain Batches",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Compile Bulk Run Summary": {
-      "main": [
-        [
-          {
-            "node": "Post Bulk Run Summary (Slack)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Select Top Hot Leads (Capped)": {
-      "main": [
-        [
-          {
-            "node": "Has Hot Leads?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Has Hot Leads?": {
-      "main": [
-        [
-          {
-            "node": "Use OpenAI Drafts?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "No Hot Leads Found",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Use OpenAI Drafts?": {
-      "main": [
-        [
-          {
-            "node": "Draft Non-PII Technical Audit Note",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Merge AI Draft & Format Slack Alert",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenAI Chat Model": {
+    "OpenAI GPT-4o Model": {
       "ai_languageModel": [
         [
           {
-            "node": "Draft Non-PII Technical Audit Note",
+            "node": "Generate Technical Audit Note",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "Draft Non-PII Technical Audit Note": {
+    "Set Pipeline Configurations": {
       "main": [
         [
           {
-            "node": "Merge AI Draft & Format Slack Alert",
+            "node": "Fetch Pending Leads from Sheets",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Merge AI Draft & Format Slack Alert": {
+    "If Enable OpenAI Drafts": {
       "main": [
         [
           {
-            "node": "Save AI Draft to Sheet (Google Sheets)",
+            "node": "Generate Technical Audit Note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format AI Draft for Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1 Second Between Batches": {
+      "main": [
+        [
+          {
+            "node": "Batch Process 50 Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Workflow Test": {
+      "main": [
+        [
+          {
+            "node": "Set Pipeline Configurations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Every Day at 8am": {
+      "main": [
+        [
+          {
+            "node": "Set Pipeline Configurations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Bulk Run Summary": {
+      "main": [
+        [
+          {
+            "node": "Send Bulk Summary to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Valid Pending Leads": {
+      "main": [
+        [
+          {
+            "node": "Batch Process 50 Domains",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Sheets Read Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Process 50 Domains": {
+      "main": [
+        [
+          {
+            "node": "Build Bulk Run Summary",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Send Hot-Lead Alert (Slack)",
+            "node": "Identify Top Hot Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post to Domain Stack Profiler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Sheets Read Error": {
+      "main": [
+        [
+          {
+            "node": "Stop on Sheets Read Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Valid Leads Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify Top Hot Leads": {
+      "main": [
+        [
+          {
+            "node": "If Hot Leads Available",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to AI Readiness Auditor": {
+      "main": [
+        [
+          {
+            "node": "Score and Prepare CRM Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Technical Audit Note": {
+      "main": [
+        [
+          {
+            "node": "Format AI Draft for Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Pending Leads from Sheets": {
+      "main": [
+        [
+          {
+            "node": "Process and Chunk Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format AI Draft for Slack": {
+      "main": [
+        [
+          {
+            "node": "Save AI Draft to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Hot Leads on Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to Domain Stack Profiler": {
+      "main": [
+        [
+          {
+            "node": "Post to AI Readiness Auditor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score and Prepare CRM Data": {
+      "main": [
+        [
+          {
+            "node": "Update Enriched Lead Row in Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Enriched Lead Row in Sheets": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 Second Between Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process and Chunk Leads": {
+      "main": [
+        [
+          {
+            "node": "If Valid Pending Leads",
             "type": "main",
             "index": 0
           }

@@ -3,7 +3,7 @@
   "name": "io.github.Jueller/klonker-ai-readiness-auditor",
   "title": "Klonker AI-Readiness & Technical SEO Auditor",
   "description": "Raw-HTTP SEO & AI-crawler audit: robots.txt (10 AI bots), llms.txt (flags Shopify defaults), .xml.gz sitemaps & canonicals.",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "websiteUrl": "https://apify.com/klonker/ai-readiness-auditor",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

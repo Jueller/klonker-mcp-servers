@@ -15,7 +15,7 @@ All 5 Klonker Actors work in Make.com using the standard **HTTP -> Make a reques
    - Make.com's default HTTP module timeout is **40 seconds** (expand *Show advanced settings -> Timeout* up to `300` seconds if needed).
    - Keep Standby `/api/run` batches to **1–10 domains per request** so every call completes well under Make's 40s window.
 7. **Iterating over results:**
-   - Standby `/api/run` returns a JSON envelope `{ "results": [ ... ], "errors": [ ... ], "billing": { ... } }`. Pass `{{data.results}}` into Make's **Flow Control -> Iterator** module.
+   - Standby `/api/run` returns a JSON envelope whose array field depends on the Actor — pass `{{data.results}}` for **AI-Readiness Auditor**, **Domain Stack Profiler**, and **Bulk Domain Availability & RDAP**, `{{data.records}}` for **Gov Filings Gateway**, and `{{data.papers}}` for **Open Research Papers MCP** into Make's **Flow Control -> Iterator** module.
    - Standard Apify Run-Sync (`.../run-sync-get-dataset-items`) returns a top-level JSON array `[ { ... }, { ... } ]` directly (pass `{{data}}` into the Iterator).
 
 ### Example Standby `/api/run` Response Shape (for Make Iterator)
@@ -40,7 +40,7 @@ All 5 Klonker Actors work in Make.com using the standard **HTTP -> Make a reques
     }
   ],
   "errors": [],
-  "billing": { "eventsCharged": 1, "currency": "USD" }
+  "billing": { "domainsCharged": 1, "chargeLimitReached": false }
 }
 ```
 

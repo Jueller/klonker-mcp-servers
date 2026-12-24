@@ -40,10 +40,10 @@ All 5 servers run on Apify's **Pay-Per-Event (PPE)** model and work on Apify's *
   "cdn": "Cloudflare",
   "shopify": { "isShopify": true, "themeName": "Release-26-47-121726-1187" },
   "technologies": [
-    { "name": "Shopify", "category": "cms" },
+    { "name": "Shopify", "category": "ecommerce" },
     { "name": "Attentive", "category": "marketing" },
     { "name": "Yotpo", "category": "marketing" },
-    { "name": "Shop Pay", "category": "payment" }
+    { "name": "Shop Pay", "category": "payments" }
   ],
   "dns": {
     "mailProvider": "Google Workspace",
@@ -168,11 +168,11 @@ See also:
 
 All 5 servers publish schema `2025-12-11` (`remotes[].type: "streamable-http"`) to the Official MCP Registry and are verified **Grade A (5/5)** on [Glama](https://glama.ai/mcp/servers) (where you can inspect each server's quality score, browse its tool schema, and test it via [Glama MCP Inspector](https://glama.ai/mcp/inspector)):
 
-- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json) (`v1.0.19`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker AI-Readiness Auditor" /></a>
-- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json) (`v1.0.16`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-stack-profiler"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-stack-profiler/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Domain Stack Profiler" /></a>
-- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json) (`v1.0.14`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-gov-filings-gateway"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-gov-filings-gateway/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Gov Filings Gateway" /></a>
-- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json) (`v1.0.10`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-availability-rdap"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-availability-rdap/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Domain Availability RDAP" /></a>
-- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json) (`v1.0.14`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-open-research-papers-mcp"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-open-research-papers-mcp/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Open Research Papers MCP" /></a>
+- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json) (`v1.0.20`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker AI-Readiness Auditor" /></a>
+- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json) (`v1.0.17`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-stack-profiler"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-stack-profiler/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Domain Stack Profiler" /></a>
+- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json) (`v1.0.15`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-gov-filings-gateway"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-gov-filings-gateway/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Gov Filings Gateway" /></a>
+- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json) (`v1.0.11`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-availability-rdap"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-availability-rdap/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Domain Availability RDAP" /></a>
+- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json) (`v1.0.15`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-open-research-papers-mcp"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-open-research-papers-mcp/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Open Research Papers MCP" /></a>
 
 ---
 

@@ -3,7 +3,7 @@
   "name": "io.github.Jueller/klonker-gov-filings-gateway",
   "title": "Klonker EU TED, SEC EDGAR & USASpending Gov Gateway",
   "description": "Unified EU TED v3 tenders, SEC EDGAR filings, USASpending awards & optional BYOK SAM.gov.",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "websiteUrl": "https://apify.com/klonker/gov-filings-gateway",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

@@ -56,15 +56,15 @@ Usage:
 
 Commands:
   audit  <domain...>   ${ENDPOINTS.audit.desc}
-                       Options: --sample <0-50> (default 5), --sampling <first|spread> (default first), --child-sitemaps <1-20>
+                       Options: --sample <0-50> (default 5), --sampling <first|spread> (default spread), --child-sitemaps <1-20>
   stack  <domain...>   ${ENDPOINTS.stack.desc}
                        Options: --no-rdap, --no-tls
   gov    [keyword]     ${ENDPOINTS.gov.desc}
-                       Options: --sources <csv>, --countries <ISO3 csv>, --tickers <csv>, --limit <n>
+                       Options: --sources <csv>, --countries <ISO3 csv>, --tickers <csv>, --limit <1-50>
   rdap   <name...>     ${ENDPOINTS.rdap.desc}
-                       Options: --tlds <csv> (default com,io,ai,de,co,dev), --domains <csv>, --max <n>
+                       Options: --tlds <csv> (default com,io,ai,de,co,dev), --domains <csv>, --max <1-100>
   papers <query>       ${ENDPOINTS.papers.desc}
-                       Options: --sources <csv>, --year-from <YYYY>, --limit <n>, --oa
+                       Options: --sources <csv>, --year-from <YYYY>, --limit <1-25>, --oa
 
 Global Options:
   --json '<payload>'   Send a raw JSON body directly to the selected command endpoint
@@ -203,7 +203,7 @@ function buildPayloads(cmd, positionals, flags) {
     const payload = {
       query: positionals.join(' '),
       sources: flags.sources ? parseCsv(flags.sources) : ['openalex', 'crossref', 'arxiv', 'europe_pmc'],
-      limitPerSource: flags.limit !== undefined ? parseIntFlag(flags.limit, 'limit', 1, 50) : 5,
+      limitPerSource: flags.limit !== undefined ? parseIntFlag(flags.limit, 'limit', 1, 25) : 5,
     };
     if (flags['year-from'] !== undefined) {
       payload.yearFrom = parseIntFlag(flags['year-from'], 'year-from', 1900, 2100);

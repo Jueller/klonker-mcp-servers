@@ -163,15 +163,15 @@ See also:
 
 ---
 
-## Official MCP Registry Manifests
+## Official MCP Registry & Glama Grade-A Listings
 
-Schema `2025-12-11` (`remotes[].type: "streamable-http"`), Grade A (5/5) on [Glama](https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor):
+All 5 servers publish schema `2025-12-11` (`remotes[].type: "streamable-http"`) to the Official MCP Registry and are verified **Grade A (5/5)** on [Glama](https://glama.ai/mcp/servers) (where you can inspect each server's quality score, browse its tool schema, and test it via [Glama MCP Inspector](https://glama.ai/mcp/inspector)):
 
-- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json) (`v1.0.15`)
-- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json) (`v1.0.14`)
-- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json) (`v1.0.13`)
-- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json) (`v1.0.9`)
-- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json) (`v1.0.12`)
+- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json) (`v1.0.15`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker AI-Readiness Auditor" /></a>
+- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json) (`v1.0.14`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-stack-profiler"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-stack-profiler/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Domain Stack Profiler" /></a>
+- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json) (`v1.0.13`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-gov-filings-gateway"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-gov-filings-gateway/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Gov Filings Gateway" /></a>
+- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json) (`v1.0.9`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-availability-rdap"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-domain-availability-rdap/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Domain Availability RDAP" /></a>
+- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json) (`v1.0.12`) — <a href="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-open-research-papers-mcp"><img src="https://glama.ai/mcp/connectors/io.github.Jueller/klonker-open-research-papers-mcp/badges/score.svg" width="110" height="20" alt="Glama MCP Score — Klonker Open Research Papers MCP" /></a>
 
 ---
 

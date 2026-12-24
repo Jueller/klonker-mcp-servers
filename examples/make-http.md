@@ -1,13 +1,54 @@
-# Make.com HTTP Module Examples
+# Make.com HTTP Module Setup Guide
 
-Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, method **POST**, and header `Authorization: Bearer <YOUR_APIFY_TOKEN>`.
+All 5 Klonker Actors work in Make.com using the standard **HTTP -> Make a request** module (no custom app install required).
 
-> **Hard Spend-Cap (`maxTotalChargeUsd`):** For strict per-run USD budgets in automated Make scenarios, you can call Apify's standard Run-Sync API with `?maxTotalChargeUsd=0.50` (minimum `$0.05`), e.g. `POST https://api.apify.com/v2/acts/klonker~domain-stack-profiler/run-sync-get-dataset-items?maxTotalChargeUsd=0.50`. When using the ultra-fast Standby `/api/run` URLs below, cap batch sizes in your JSON body and configure a monthly spending limit in *Apify Console → Billing → Limits*.
+## Quick Module Settings
+
+1. **Get a free Apify API token** ($5/month free credits) at [console.apify.com/settings/integrations](https://console.apify.com/settings/integrations). Store it in a Make variable/keychain instead of hardcoding it across scenarios.
+2. **Method:** `POST`
+3. **Headers:**
+   - `Authorization`: `Bearer <YOUR_APIFY_TOKEN>`
+   - `Content-Type`: `application/json`
+4. **Body type:** `Raw` -> Content type: `JSON (application/json)`
+5. **Parse response:** `Yes`
+6. **Timeout & Batch Size (Important for Make.com!):**
+   - Make.com's default HTTP module timeout is **40 seconds** (expand *Show advanced settings -> Timeout* up to `300` seconds if needed).
+   - Keep Standby `/api/run` batches to **1–10 domains per request** so every call completes well under Make's 40s window.
+7. **Iterating over results:**
+   - Standby `/api/run` returns a JSON envelope `{ "results": [ ... ], "errors": [ ... ], "billing": { ... } }`. Pass `{{data.results}}` into Make's **Flow Control -> Iterator** module.
+   - Standard Apify Run-Sync (`.../run-sync-get-dataset-items`) returns a top-level JSON array `[ { ... }, { ... } ]` directly (pass `{{data}}` into the Iterator).
+
+### Example Standby `/api/run` Response Shape (for Make Iterator)
+
+```json
+{
+  "results": [
+    {
+      "domain": "cloudflare.com",
+      "http": { "statusCode": 200, "securityHeaders": { "score": 80 } },
+      "tech": { "cms": null, "cdn": "Cloudflare", "technologies": ["Cloudflare"] },
+      "dns": { "mailProvider": "Google Workspace", "dmarc": { "policy": "reject" }, "emailSecurityScore": 90 },
+      "tls": { "daysUntilExpiry": 62, "authorized": true }
+    }
+  ],
+  "errors": [],
+  "billing": { "eventsCharged": 1, "currency": "USD" }
+}
+```
+
+### Hard Per-Run Spend-Cap (`maxTotalChargeUsd`)
+
+- **Option A — Apify Run-Sync API (Hard Per-Run USD Cap):**
+  Use `POST https://api.apify.com/v2/acts/klonker~domain-stack-profiler/run-sync-get-dataset-items?maxTotalChargeUsd=0.50` (minimum `$0.05`) with the exact same JSON body below. If the cap is reached mid-batch, Apify stops cleanly and returns the partial dataset array without overcharging.
+- **Option B — Standby `/api/run` (Sub-Second Latency):**
+  Use the Standby URLs below, keep batch sizes bounded (`1–10` items), and set a monthly spending cap in *Apify Console -> Billing -> Limits*.
+
+---
 
 ## 1. AI-Readiness Auditor
 
 - **URL:** `https://klonker--ai-readiness-auditor.apify.actor/api/run`
-- **Body type:** Raw (`application/json`)
+- **Cost tip:** `maxSitemapUrlsToSample: 5` (default) samples up to 5 sitemap URLs per domain (`$0.0015` Free each). Set to `0` for root + `robots.txt` + `llms.txt` + sitemap index only.
 
 ```json
 {
@@ -20,11 +61,10 @@ Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, meth
 ## 2. Domain Stack Profiler
 
 - **URL:** `https://klonker--domain-stack-profiler.apify.actor/api/run`
-- **Body type:** Raw (`application/json`)
 
 ```json
 {
-  "domains": ["cloudflare.com", "example.com"],
+  "domains": ["cloudflare.com", "allbirds.com"],
   "includeRdap": true,
   "includeTls": true
 }
@@ -33,7 +73,6 @@ Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, meth
 ## 3. Gov Filings Gateway
 
 - **URL:** `https://klonker--gov-filings-gateway.apify.actor/api/run`
-- **Body type:** Raw (`application/json`)
 
 ```json
 {
@@ -48,7 +87,6 @@ Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, meth
 ## 4. Bulk Domain Availability & RDAP Checker
 
 - **URL:** `https://klonker--domain-availability-rdap.apify.actor/api/run`
-- **Body type:** Raw (`application/json`)
 
 ```json
 {
@@ -61,7 +99,7 @@ Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, meth
 ## 5. Open Research Papers MCP
 
 - **URL:** `https://klonker--open-research-papers-mcp.apify.actor/api/run`
-- **Body type:** Raw (`application/json`)
+- **Note:** Use `"europe_pmc"` for Europe PMC / PubMed.
 
 ```json
 {
@@ -71,3 +109,9 @@ Use Make's **HTTP -> Make a request** module with **Parse response = Yes**, meth
   "limitPerSource": 5
 }
 ```
+
+---
+
+## Error Handling in Make.com
+
+Add an **Error Handler** (`Resume` or `Ignore`) on the HTTP module for transient `429`/`5xx` or timeout errors. On `401` check your `Bearer` token; on `402` check your Apify monthly credit limit. Unreachable target domains return `$0` billed inside `errors[]` (or `reachable: false`).

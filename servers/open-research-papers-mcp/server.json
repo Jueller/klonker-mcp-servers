@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Jueller/klonker-open-research-papers-mcp",
-  "title": "Klonker Open Research Papers MCP (OpenAlex, Crossref, arXiv & PubMed)",
-  "description": "Unified Non-PII open scientific paper search across OpenAlex, Crossref, arXiv & Europe PMC.",
-  "version": "1.0.4",
+  "title": "Klonker Open Research Papers MCP (OpenAlex, Crossref, arXiv & Europe PMC / PubMed)",
+  "description": "Unified open scientific paper search across OpenAlex, Crossref, arXiv & Europe PMC / PubMed (bibliographic credits only, zero contact PII).",
+  "version": "1.0.11",
   "websiteUrl": "https://apify.com/klonker/open-research-papers-mcp",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

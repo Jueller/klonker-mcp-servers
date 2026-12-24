@@ -1,34 +1,14 @@
 {
   "mcpServers": {
-    "klonker-ai-readiness-auditor": {
-      "url": "https://klonker--ai-readiness-auditor.apify.actor/mcp",
-      "headers": {
-        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
-      }
-    },
-    "klonker-domain-stack-profiler": {
-      "url": "https://klonker--domain-stack-profiler.apify.actor/mcp",
-      "headers": {
-        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
-      }
-    },
-    "klonker-gov-filings-gateway": {
-      "url": "https://klonker--gov-filings-gateway.apify.actor/mcp",
-      "headers": {
-        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
-      }
-    },
-    "klonker-domain-availability-rdap": {
-      "url": "https://klonker--domain-availability-rdap.apify.actor/mcp",
-      "headers": {
-        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
-      }
-    },
-    "klonker-open-research-papers-mcp": {
-      "url": "https://klonker--open-research-papers-mcp.apify.actor/mcp",
-      "headers": {
-        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
-      }
+    "klonker-apify-gateway": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.apify.com/?tools=klonker/ai-readiness-auditor,klonker/domain-stack-profiler,klonker/gov-filings-gateway,klonker/domain-availability-rdap,klonker/open-research-papers-mcp",
+        "--header",
+        "Authorization: Bearer <YOUR_APIFY_TOKEN>"
+      ]
     }
   }
 }

@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Jueller/klonker-domain-stack-profiler",
   "title": "Klonker Domain Tech-Stack, DNS, DMARC & SSL Profiler",
-  "description": "Detect CMS/Shopify themes, tech stack, DNS, SPF/DMARC, TLS expiry & Non-PII RDAP metadata.",
-  "version": "1.0.10",
+  "description": "Detect CMS/Shopify themes, ad pixels, DNS-TXT SaaS signals, SPF/DMARC, TLS expiry & zero-contact-PII RDAP.",
+  "version": "1.0.13",
   "websiteUrl": "https://apify.com/klonker/domain-stack-profiler",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

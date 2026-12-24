@@ -4,58 +4,69 @@
 
 # Klonker Data Tools — Hosted Standby MCP Servers & n8n Templates
 
-Official public manifests (`server.json`), client connection guides, n8n workflow templates, and brand assets for **Klonker Data Tools** hosted **256 MB RAM Apify Standby MCP** servers.
+Official public MCP manifests (`server.json`), Claude/Cursor configs, SDK examples, 6 ready-to-import **n8n Cloud & self-hosted templates**, and open raw-HTTP benchmark studies for **Klonker Data Tools** — 5 lightweight, pure-HTTP data tools hosted on **Apify Standby MCP** (256 MB containers, zero headless browsers, zero proxies).
 
-All 5 servers are engineered for **sub-second latency**, **100% Non-PII / GDPR-clean outputs**, strict **`robots.txt` (§ 44b UrhG)** compliance, **public & official open-data endpoints only** (zero Google properties scraped), and **Pay-Per-Event ($0 on error)** pricing.
+> **Repo transparency:** This repository contains the open manifests, client configs, n8n workflow JSONs, SDK examples, and public datasets. The hosted Actor runtimes themselves run on Apify Cloud (closed-source SaaS infrastructure).
 
 ---
 
-## Hosted Standby MCP Catalog (5 Live Servers)
+## Live MCP Tools & Transparent Pricing
 
-| Icon | Server | MCP Tool | Direct Standby MCP Endpoint | Apify Global MCP Gateway | Apify Store |
+All 5 servers run on Apify's **Pay-Per-Event (PPE)** model and work on Apify's **Free Plan (`$5/month` free credits, no credit card required)** — enough for roughly **370 to 2,500 free lookups every month** depending on the tool.
+
+| Icon | Tool & MCP Name | What It Saves You | Free Tier Price | Gold+ Tier Price\* | Direct Standby `/mcp` & Store |
 |---|---|---|---|---|---|
-| <img src="assets/icons/ai-readiness-auditor.png" width="32" /> | **AI-Readiness & Technical SEO Auditor** | `audit_domain_ai_readiness` | `https://klonker--ai-readiness-auditor.apify.actor/mcp` | `https://mcp.apify.com/?tools=klonker/ai-readiness-auditor` | [Open in Apify Store](https://apify.com/klonker/ai-readiness-auditor) |
-| <img src="assets/icons/domain-stack-profiler.png" width="32" /> | **Domain Tech-Stack, DNS/RDAP & SSL Profiler** | `profile_domain_tech_stack` | `https://klonker--domain-stack-profiler.apify.actor/mcp` | `https://mcp.apify.com/?tools=klonker/domain-stack-profiler` | [Open in Apify Store](https://apify.com/klonker/domain-stack-profiler) |
-| <img src="assets/icons/gov-filings-gateway.png" width="32" /> | **EU TED, SEC EDGAR & USASpending Gov Gateway** | `query_public_procurement_and_filings` | `https://klonker--gov-filings-gateway.apify.actor/mcp` | `https://mcp.apify.com/?tools=klonker/gov-filings-gateway` | [Open in Apify Store](https://apify.com/klonker/gov-filings-gateway) |
-| <img src="assets/icons/domain-availability-rdap.png" width="32" /> | **Bulk Domain Availability & Non-PII RDAP/DNS Checker** | `check_domain_availability_rdap` | `https://klonker--domain-availability-rdap.apify.actor/mcp` | `https://mcp.apify.com/?tools=klonker/domain-availability-rdap` | [Open in Apify Store](https://apify.com/klonker/domain-availability-rdap) |
-| <img src="assets/icons/open-research-papers-mcp.png" width="32" /> | **Open Research Papers MCP (OpenAlex, Crossref, arXiv & PubMed)** | `search_open_research_papers` | `https://klonker--open-research-papers-mcp.apify.actor/mcp` | `https://mcp.apify.com/?tools=klonker/open-research-papers-mcp` | [Open in Apify Store](https://apify.com/klonker/open-research-papers-mcp) |
+| <img src="assets/icons/ai-readiness-auditor.png" width="28" /> | **AI-Readiness & Technical SEO Auditor**<br>`audit_domain_ai_readiness` | `robots.txt` for 10 AI bots, `/llms.txt` (flags Shopify defaults + `/docs/llms.txt` fallback), streaming `.xml.gz` sitemaps, broken links & HTML5 canonicals | `$0.006` / domain<br>+ `$0.0015` / sampled URL | `$0.0035` / domain<br>+ `$0.0008` / sampled URL | [Apify Store](https://apify.com/klonker/ai-readiness-auditor)<br>`https://klonker--ai-readiness-auditor.apify.actor/mcp` |
+| <img src="assets/icons/domain-stack-profiler.png" width="28" /> | **Domain Tech-Stack, Ad Pixels & DNS/SSL Profiler**<br>`profile_domain_tech_stack` | CMS/Shopify theme, Meta/Google/TikTok/LinkedIn ad pixels, Klaviyo/HubSpot/Stripe, DNS-TXT SaaS signals (even on 403/429 WAF sites), SPF/DMARC, TLS expiry & RDAP | `$0.005` / domain | `$0.0028` / domain | [Apify Store](https://apify.com/klonker/domain-stack-profiler)<br>`https://klonker--domain-stack-profiler.apify.actor/mcp` |
+| <img src="assets/icons/gov-filings-gateway.png" width="28" /> | **EU TED, SEC EDGAR & USASpending Gov Gateway**<br>`query_public_procurement_and_filings` | Normalizes EU TED v3 tenders, SEC EDGAR filings, USASpending awards + optional BYOK SAM.gov into one unified JSON schema | `$0.0045` / record | `$0.0025` / record | [Apify Store](https://apify.com/klonker/gov-filings-gateway)<br>`https://klonker--gov-filings-gateway.apify.actor/mcp` |
+| <img src="assets/icons/domain-availability-rdap.png" width="28" /> | **Bulk Domain Availability & RDAP/DNS Checker**<br>`check_domain_availability_rdap` | `baseNames × tlds` expansion via cached IANA RDAP (~1,205 TLDs) + DNS fallback + expiry watchlists (up to 100 checks/call) | `$0.002` / domain | `$0.0015` / domain | [Apify Store](https://apify.com/klonker/domain-availability-rdap)<br>`https://klonker--domain-availability-rdap.apify.actor/mcp` |
+| <img src="assets/icons/open-research-papers-mcp.png" width="28" /> | **Open Research Papers MCP**<br>`search_open_research_papers` | Queries & DOI-deduplicates OpenAlex, Crossref, arXiv & Europe PMC / PubMed (`europe_pmc`) into one feed (up to 100 papers/call) | `$0.003` / paper | `$0.0015` / paper | [Apify Store](https://apify.com/klonker/open-research-papers-mcp)<br>`https://klonker--open-research-papers-mcp.apify.actor/mcp` |
+
+*\*Apify automatically applies tiered discounts based on your Apify subscription plan (`Free` -> `Bronze` -> `Silver` -> `Gold / Platinum / Diamond`). Standard batch runs add Apify's one-time `$0.00005` actor-start fee; target network failures, empty results, and `unknown` domain checks are billed `$0`.*
 
 ---
 
-## Quick Connect (Claude Desktop, Claude Code & Cursor)
+## Example Prompt & Real JSON Output
 
-### Option 1 — Direct Standby MCP (Dedicated Streamable HTTP Endpoints)
+**Prompt in Claude Code / Cursor:**
+> *"Profile `casper.com` for CMS, Shopify theme, ad pixels, DNS-TXT verified SaaS tools, SPF/DMARC, TLS expiry, and RDAP expiry."*
 
-Add to your `claude_desktop_config.json`, `.mcp.json`, or `.cursor/mcp.json`:
-
+**Compact live output (`profile_domain_tech_stack`):**
 ```json
 {
-  "mcpServers": {
-    "klonker-ai-readiness-auditor": {
-      "url": "https://klonker--ai-readiness-auditor.apify.actor/mcp",
-      "headers": { "Authorization": "Bearer <YOUR_APIFY_TOKEN>" }
-    },
-    "klonker-domain-stack-profiler": {
-      "url": "https://klonker--domain-stack-profiler.apify.actor/mcp",
-      "headers": { "Authorization": "Bearer <YOUR_APIFY_TOKEN>" }
-    },
-    "klonker-gov-filings-gateway": {
-      "url": "https://klonker--gov-filings-gateway.apify.actor/mcp",
-      "headers": { "Authorization": "Bearer <YOUR_APIFY_TOKEN>" }
-    },
-    "klonker-domain-availability-rdap": {
-      "url": "https://klonker--domain-availability-rdap.apify.actor/mcp",
-      "headers": { "Authorization": "Bearer <YOUR_APIFY_TOKEN>" }
-    },
-    "klonker-open-research-papers-mcp": {
-      "url": "https://klonker--open-research-papers-mcp.apify.actor/mcp",
-      "headers": { "Authorization": "Bearer <YOUR_APIFY_TOKEN>" }
-    }
-  }
+  "domain": "casper.com",
+  "http": { "reachable": true, "status": 200, "securityHeaders": { "score": 80 } },
+  "cms": "Shopify",
+  "cdn": "Cloudflare",
+  "shopify": { "isShopify": true, "themeName": "Release-26-47-121726-1187" },
+  "technologies": [
+    { "name": "Shopify", "category": "cms" },
+    { "name": "Attentive", "category": "marketing" },
+    { "name": "Yotpo", "category": "marketing" },
+    { "name": "Shop Pay", "category": "payment" }
+  ],
+  "dns": {
+    "mailProvider": "Google Workspace",
+    "spf": { "policy": "soft_fail" },
+    "dmarc": { "policy": "reject" },
+    "emailSecurityScore": 90,
+    "verifiedServices": ["1Password", "Anthropic", "Atlassian", "DocuSign", "Google", "Meta", "Pinterest", "Salesforce", "Shopify"]
+  },
+  "tls": { "authorized": true, "daysUntilExpiry": 70, "issuerOrganization": "Let's Encrypt" },
+  "rdap": { "available": true, "registrar": "NameCheap, Inc.", "expiresDate": "2027-07-08T00:00:00Z" }
 }
 ```
 
-### Option 2 — Apify Global MCP Gateway (Single Connection for All 5 Tools)
+---
+
+## Quick Connect (2-Minute Setup)
+
+1. Get a free Apify API token (**`$5/month` free credits**) at [console.apify.com/settings/integrations](https://console.apify.com/settings/integrations).
+2. Pick **one** setup below:
+
+### Recommended — Single Apify Global MCP Gateway (All 5 Tools in 1 Entry)
+
+Works natively in **Cursor** (`.cursor/mcp.json`) and **Claude Code** (`.mcp.json`) — see [examples/apify-global-mcp.json](examples/apify-global-mcp.json):
 
 ```json
 {
@@ -70,50 +81,79 @@ Add to your `claude_desktop_config.json`, `.mcp.json`, or `.cursor/mcp.json`:
 }
 ```
 
-> Get a free Apify API token (includes **$5/month free platform credits**) at [console.apify.com/settings/integrations](https://console.apify.com/settings/integrations).
+### Claude Desktop (`mcp-remote` Bridge for Local Desktop Configs)
+
+Older or local `claude_desktop_config.json` setups that do not accept Streamable HTTP `"url"` + `"headers"` directly can use `mcp-remote` — see [examples/claude-desktop.json](examples/claude-desktop.json):
+
+```json
+{
+  "mcpServers": {
+    "klonker-apify-gateway": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.apify.com/?tools=klonker/ai-readiness-auditor,klonker/domain-stack-profiler,klonker/gov-filings-gateway,klonker/domain-availability-rdap,klonker/open-research-papers-mcp",
+        "--header",
+        "Authorization: Bearer <YOUR_APIFY_TOKEN>"
+      ]
+    }
+  }
+}
+```
+
+### Alternative — Dedicated Direct Standby `/mcp` URLs (Per Tool)
+
+If you want to expose only 1–2 tools to keep your LLM prompt context small, copy only the servers you need from [examples/cursor-mcp.json](examples/cursor-mcp.json).
+
+---
+
+## Budget & Spend Protection
+
+- **SDK / REST Batch Runs (`maxTotalChargeUsd`):** Pass `{ maxTotalChargeUsd: 0.50 }` (TS), `max_total_charge_usd=Decimal("0.50")` (Python), or `?maxTotalChargeUsd=0.50` on Apify's Run-Sync API (minimum `$0.05`). Apify stops cleanly if the cap is reached.
+- **Standby `/mcp` & `/api/run` Loops:** Standby calls do not accept a per-HTTP-request `maxTotalChargeUsd` query parameter. To protect autonomous agent loops, pair small batch limits with an account-wide monthly spending limit in *Apify Console -> Billing -> Limits*.
 
 ---
 
 ## Open Data Studies
 
-- **[50 Top Global & European DTC E-Commerce Brands Audit (Dec 23, 2026)](studies/2026-12-dtc-ecommerce-50-audit/README.md)** — Raw-HTTP AI-Readiness, Shopify auto-generated vs. custom `/llms.txt`, DMARC/SPF, TLS & broken sitemap URLs audited in 55.8s without a browser ([CSV dataset](studies/2026-12-dtc-ecommerce-50-audit/ecommerce-50-audit-2026-12.csv)).
+- **[50 Top Global & European DTC E-Commerce Brands Audit (Dec 2026)](studies/2026-12-dtc-ecommerce-50-audit/README.md)** — Raw-HTTP AI-Readiness, Shopify auto-generated vs. custom `/llms.txt`, ad pixels, DNS-TXT SaaS signals, DMARC/SPF, TLS & broken sitemap URLs audited without a headless browser ([CSV dataset](studies/2026-12-dtc-ecommerce-50-audit/ecommerce-50-audit-2026-12.csv)).
 
 ---
 
 ## Ready-to-Import n8n Workflow Templates (n8n Cloud & Self-Hosted)
 
-Zero `$env` variables — all 6 templates use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, 60-second Standby timeouts, and graceful error handling:
+Zero `$env` variables — all 6 templates use native n8n **Bearer Auth (`httpBearerAuth`)** credentials, graceful `onError: continueRegularOutput` handling, and Slack/Discord auto-adapting webhook payloads:
 
-- **Flagship Multi-Actor Pipeline:** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification, Tech-Stack/DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest (combines Actors #1 & #2)
-1. [templates/n8n/ai-readiness-auditor-workflow.json](templates/n8n/ai-readiness-auditor-workflow.json) — Weekly AI-Readiness, `llms.txt` & Broken-Link SEO Monitor with Severity Routing
-2. [templates/n8n/domain-stack-profiler-workflow.json](templates/n8n/domain-stack-profiler-workflow.json) — Real-Time B2B Domain Tech-Stack, Shopify-Theme, DMARC & SSL Risk Enricher Webhook
-3. [templates/n8n/gov-filings-gateway-workflow.json](templates/n8n/gov-filings-gateway-workflow.json) — Daily EU TED v3, SEC EDGAR & USASpending Procurement & Filings Digest
-4. [templates/n8n/domain-availability-rdap-workflow.json](templates/n8n/domain-availability-rdap-workflow.json) — Bulk Domain Availability & Expiring-Soon RDAP Checker Webhook
-5. [templates/n8n/open-research-papers-mcp-workflow.json](templates/n8n/open-research-papers-mcp-workflow.json) — Weekly Open Research Radar (OpenAlex, Crossref, arXiv & PubMed)
+- **Flagship Dual-Actor Pipeline:** [templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json](templates/n8n/b2b-domain-qualification-ai-readiness-pipeline.json) — Parallel B2B Domain Qualification (Tech-Stack, Ad Pixels, DNS-TXT SaaS, DMARC/SSL + AI-Readiness ICP Scoring, 3-Way Priority Routing & Executive Digest)
+1. [templates/n8n/ai-readiness-auditor-workflow.json](templates/n8n/ai-readiness-auditor-workflow.json) — Weekly AI-Readiness, `llms.txt` & Broken-Link SEO Monitor
+2. [templates/n8n/domain-stack-profiler-workflow.json](templates/n8n/domain-stack-profiler-workflow.json) — Real-Time B2B Domain Tech-Stack, SPF/DMARC & SSL Enricher Webhook
+3. [templates/n8n/gov-filings-gateway-workflow.json](templates/n8n/gov-filings-gateway-workflow.json) — Daily EU TED v3, SEC EDGAR & USASpending Digest (3-day rolling window)
+4. [templates/n8n/domain-availability-rdap-workflow.json](templates/n8n/domain-availability-rdap-workflow.json) — Bulk Domain Availability & Expiring-Soon RDAP Webhook
+5. [templates/n8n/open-research-papers-mcp-workflow.json](templates/n8n/open-research-papers-mcp-workflow.json) — Weekly Open Research Radar (OpenAlex, Crossref, arXiv & Europe PMC / PubMed)
 
 See also:
-- [examples/make-http.md](examples/make-http.md) — Make.com HTTP module payloads
-- [examples/apify-client.ts](examples/apify-client.ts) — TypeScript SDK examples
-- [examples/apify-client.py](examples/apify-client.py) — Python SDK examples
+- [examples/make-http.md](examples/make-http.md) — Make.com HTTP module guide (timeout tips, Iterator array shape & spend-cap options)
+- [examples/apify-client.ts](examples/apify-client.ts) — TypeScript SDK examples (with status checks & pagination)
+- [examples/apify-client.py](examples/apify-client.py) — Python SDK examples (`apify-client` v2 & v3 compatible)
 
 ---
 
 ## Official MCP Registry Manifests
 
-Schema version `2025-12-11` (`remotes[].type: "streamable-http"`):
+Schema `2025-12-11` (`remotes[].type: "streamable-http"`), Grade A (5/5) on [Glama](https://glama.ai/mcp/connectors/io.github.Jueller/klonker-ai-readiness-auditor):
 
-- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json)
-- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json)
-- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json)
-- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json)
-- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json)
+- [servers/ai-readiness-auditor/server.json](servers/ai-readiness-auditor/server.json) (`v1.0.14`)
+- [servers/domain-stack-profiler/server.json](servers/domain-stack-profiler/server.json) (`v1.0.13`)
+- [servers/gov-filings-gateway/server.json](servers/gov-filings-gateway/server.json) (`v1.0.12`)
+- [servers/domain-availability-rdap/server.json](servers/domain-availability-rdap/server.json) (`v1.0.8`)
+- [servers/open-research-papers-mcp/server.json](servers/open-research-papers-mcp/server.json) (`v1.0.11`)
 
 ---
 
-## Compliance & Fair Billing Guarantees
+## Privacy, Crawling Hygiene & Hosting
 
-- **100% Non-PII (GDPR / DSGVO Hygiene):** Zero personal emails, phone numbers, registrant vCards, or officer contact data ever leave any server.
-- **RFC 9309 `robots.txt` (§ 44b UrhG):** Strict origin-level `robots.txt` enforcement.
-- **Public Endpoints & SSRF Safe:** Queries public and official open-data endpoints only; private/RFC1918/metadata IPs blocked on every hop.
-- **Zero-Waste Pay-Per-Event:** `$0` charged on unreachable targets, empty datasets, or validation errors.
-- **Hard Spend-Cap (`maxTotalChargeUsd`):** Every Actor supports Apify's built-in `maxTotalChargeUsd` per-run USD ceiling (minimum `$0.05`) in Console UI, TypeScript/Python SDKs (`{ maxTotalChargeUsd: 0.50 }` / `max_total_charge_usd=0.50`), and Apify Run REST API (`?maxTotalChargeUsd=0.50`), stopping cleanly when reached without overcharging. For Standby `/api/run` & `/mcp`, pair batch-size limits with Apify Console monthly spending limits (*Billing → Limits*).
+- **Zero Contact PII:** No personal emails, phone numbers, street addresses, WHOIS/RDAP registrant vCards, DMARC `rua`/`ruf` mailboxes, or procurement officer contacts are emitted. *(Note: `open-research-papers-mcp` returns public bibliographic author credits `authors[]` from scientific APIs, with zero contact details.)*
+- **`robots.txt` Opt-Outs:** Honors machine-readable `robots.txt` directives (RFC 9309 / § 44b UrhG TDM opt-outs) using linear-time wildcard matching.
+- **Public Endpoints & SSRF Guards:** Queries public web/DNS/RDAP and official open-data APIs only; blocks private/RFC1918/metadata IPs on every redirect hop.
+- **Platform Hosting & DPA:** All Actors execute on **Apify Cloud** (`apify.com`). Data processing agreements (DPA), retention settings, and platform security controls are governed by [Apify's Trust & Privacy documentation](https://apify.com/privacy-policy). Klonker Data Tools maintains zero external databases outside your own Apify account runs.

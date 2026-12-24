@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nThis daily B2B market-intelligence workflow aggregates official, free government JSON APIs — **EU TED v3** procurement tenders, **SEC EDGAR** filings (`10-K`/`10-Q`/`8-K`), and **USASpending.gov** federal contract awards — through one unified, strictly **Non-PII** 256 MB Apify Standby endpoint (`klonker/gov-filings-gateway`).\n\nIt dynamically computes a rolling 30-day date window, splits incoming records, deduplicates by `(source, recordId)`, separates **Public Tenders & Awards** from **SEC Corporate Filings**, formats a concise Markdown brief with official source URLs, and posts to your configured digest webhook.\n\n### Setup (n8n Cloud & Self-Hosted Compatible)\n1. Create a free Apify account and copy your Personal API Token (Apify Console -> Settings -> Integrations).\n2. Open **Fetch Unified Non-PII Gov & SEC Records** and attach a **Bearer Auth** credential (`httpBearerAuth`) with your Apify API Token.\n3. Open **Configure Search Filters & Webhook** to customize `keyword`, `buyerCountries` (ISO-3 codes like `DEU`, `FRA`, `NLD`), `secCiksOrTickers` (e.g., `AAPL`, `MSFT`), and your Slack/Discord/Teams `digestWebhookUrl`.\n4. Execute once manually to inspect the digest, then enable the daily morning trigger.\n\n### Customization & Cost Control (`maxTotalChargeUsd`)\n- Add `\"sam_gov\"` to `sources` and pass your free `samApiKey` (BYOK) to include US SAM.gov opportunities.\n- Insert a Postgres, Notion, or Airtable node after **Deduplicate Records** to archive procurement opportunities.\n- Tiered Pay-Per-Event pricing: `$0.0045` Free -> `$0.0025` Gold per normalized record (`$0` on empty/error). For a hard per-run USD ceiling, call Apify's Run-Sync API with `?maxTotalChargeUsd=0.50` (`https://api.apify.com/v2/acts/klonker~gov-filings-gateway/run-sync-get-dataset-items?maxTotalChargeUsd=0.50`) or set a monthly cap in Apify Console -> Billing -> Limits.",
+        "content": "### How it works\nThis daily B2B market-intelligence workflow aggregates official, free government JSON APIs — **EU TED v3** procurement tenders, **SEC EDGAR** filings (`10-K`/`10-Q`/`8-K`), and **USASpending.gov** federal contract awards — through one unified, strictly **Non-PII** 256 MB Apify Standby endpoint (`klonker/gov-filings-gateway`).\n\nIt dynamically computes a rolling 3-day date window (preventing daily duplicate re-billing), splits incoming records, deduplicates by `(source, recordId)`, separates **Public Tenders & Awards** from **SEC Corporate Filings**, formats a concise Markdown brief with official source URLs, and posts to your configured digest webhook.\n\n### Setup (n8n Cloud & Self-Hosted Compatible)\n1. Create a free Apify account and copy your Personal API Token (Apify Console -> Settings -> Integrations).\n2. Open **Fetch Unified Non-PII Gov & SEC Records** and attach a **Bearer Auth** credential (`httpBearerAuth`) with your Apify API Token.\n3. Open **Configure Search Filters & Webhook** to customize `keyword`, `buyerCountries` (ISO-3 codes like `DEU`, `FRA`, `NLD`), `secCiksOrTickers` (e.g., `AAPL`, `MSFT`), and your Slack/Discord `digestWebhookUrl`.\n4. Execute once manually to inspect the digest, then enable the daily morning trigger.\n\n### Customization & Cost Control (`maxTotalChargeUsd`)\n- Add `\"sam_gov\"` to `sources` and pass your free `samApiKey` (BYOK) to include US SAM.gov opportunities.\n- Insert a Postgres, Notion, or Airtable node after **Deduplicate Records** to archive procurement opportunities.\n- Tiered Pay-Per-Event pricing: `$0.0045` Free -> `$0.0025` Gold per normalized record (`$0` on empty/error). For a hard per-run USD ceiling, call Apify's Run-Sync API with `?maxTotalChargeUsd=0.50` (`https://api.apify.com/v2/acts/klonker~gov-filings-gateway/run-sync-get-dataset-items?maxTotalChargeUsd=0.50`) or set a monthly cap in Apify Console -> Billing -> Limits.",
         "height": 640,
         "width": 460,
         "color": 3
@@ -12,11 +12,14 @@
       "name": "Overview Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-320, 40]
+      "position": [
+        -320,
+        40
+      ]
     },
     {
       "parameters": {
-        "content": "## 1. Rolling 30-Day Window & Unified Gov API Query\nConfigures search filters visually with a rolling 30-day start date and queries EU TED v3, SEC EDGAR & USASpending in one 256 MB Standby call (zero scraping, 100% Non-PII).",
+        "content": "## 1. Rolling 3-Day Window & Unified Gov API Query\nConfigures search filters visually with a rolling 3-Day start date and queries EU TED v3, SEC EDGAR & USASpending in one 256 MB Standby call (zero scraping, 100% Non-PII).",
         "height": 340,
         "width": 720,
         "color": 7
@@ -25,7 +28,10 @@
       "name": "Section 1 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [180, 140]
+      "position": [
+        180,
+        140
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Section 2 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [940, 140]
+      "position": [
+        940,
+        140
+      ]
     },
     {
       "parameters": {
@@ -51,19 +60,30 @@
       "name": "Setup Reminder Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [600, 500]
+      "position": [
+        600,
+        500
+      ]
     },
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "days", "daysInterval": 1 }]
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
         }
       },
       "id": "trigger-daily",
       "name": "Daily Morning Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 290]
+      "position": [
+        220,
+        290
+      ]
     },
     {
       "parameters": {
@@ -75,26 +95,52 @@
               "value": "={{ ['eu_ted', 'sec_edgar', 'usaspending'] }}",
               "type": "array"
             },
-            { "id": "g2", "name": "keyword", "value": "software", "type": "string" },
-            { "id": "g3", "name": "buyerCountries", "value": "={{ ['DEU', 'FRA'] }}", "type": "array" },
+            {
+              "id": "g2",
+              "name": "keyword",
+              "value": "software",
+              "type": "string"
+            },
+            {
+              "id": "g3",
+              "name": "buyerCountries",
+              "value": "={{ ['DEU', 'FRA'] }}",
+              "type": "array"
+            },
             {
               "id": "g4",
               "name": "publishedFrom",
-              "value": "={{ $now.minus({ days: 30 }).toFormat('yyyy-MM-dd') }}",
+              "value": "={{ $now.minus({ days: 3 }).toFormat('yyyy-MM-dd') }}",
               "type": "string"
             },
-            { "id": "g5", "name": "secCiksOrTickers", "value": "={{ ['AAPL', 'MSFT'] }}", "type": "array" },
+            {
+              "id": "g5",
+              "name": "secCiksOrTickers",
+              "value": "={{ ['AAPL', 'MSFT'] }}",
+              "type": "array"
+            },
             {
               "id": "g6",
               "name": "secFormTypes",
               "value": "={{ ['10-K', '10-Q', '8-K'] }}",
               "type": "array"
             },
-            { "id": "g7", "name": "limitPerSource", "value": 10, "type": "number" },
+            {
+              "id": "g7",
+              "name": "limitPerSource",
+              "value": 10,
+              "type": "number"
+            },
             {
               "id": "g8",
               "name": "digestWebhookUrl",
               "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR_WEBHOOK",
+              "type": "string"
+            },
+            {
+              "id": "g9",
+              "name": "samApiKey",
+              "value": "",
               "type": "string"
             }
           ]
@@ -104,7 +150,10 @@
       "name": "Configure Search Filters & Webhook",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [440, 290]
+      "position": [
+        440,
+        290
+      ]
     },
     {
       "parameters": {
@@ -123,7 +172,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"sources\": {{ JSON.stringify($json.sources) }},\n  \"keyword\": {{ JSON.stringify($json.keyword) }},\n  \"buyerCountries\": {{ JSON.stringify($json.buyerCountries) }},\n  \"publishedFrom\": {{ JSON.stringify($json.publishedFrom) }},\n  \"secCiksOrTickers\": {{ JSON.stringify($json.secCiksOrTickers) }},\n  \"secFormTypes\": {{ JSON.stringify($json.secFormTypes) }},\n  \"limitPerSource\": {{ $json.limitPerSource }}\n}",
+        "jsonBody": "={{ JSON.stringify({ sources: $json.sources, keyword: $json.keyword, buyerCountries: $json.buyerCountries, publishedFrom: $json.publishedFrom, secCiksOrTickers: $json.secCiksOrTickers, secFormTypes: $json.secFormTypes, limitPerSource: $json.limitPerSource, ...($json.samApiKey ? { samApiKey: $json.samApiKey } : {}) }) }}",
         "options": {
           "timeout": 60000
         }
@@ -132,13 +181,17 @@
       "name": "Fetch Unified Non-PII Gov & SEC Records",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 290],
+      "position": [
+        680,
+        290
+      ],
       "credentials": {
         "httpBearerAuth": {
           "id": "APIFY_API_TOKEN_CRED",
           "name": "Apify API Token (Bearer)"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -149,7 +202,10 @@
       "name": "Split Normalized Records",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
-      "position": [980, 290]
+      "position": [
+        980,
+        290
+      ]
     },
     {
       "parameters": {
@@ -161,18 +217,24 @@
       "name": "Deduplicate Records",
       "type": "n8n-nodes-base.removeDuplicates",
       "typeVersion": 2,
-      "position": [1200, 290]
+      "position": [
+        1200,
+        290
+      ]
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const items = $input.all().map((i) => i.json);\nif (items.length === 0) return [];\nconst webhookUrl = String($('Configure Search Filters & Webhook').first().json.digestWebhookUrl || '').trim();\nconst procurement = items.filter((r) => r.recordType !== 'corporate_filing');\nconst filings = items.filter((r) => r.recordType === 'corporate_filing');\nconst fmt = (r) => `- [${r.source.toUpperCase()} | ${r.jurisdiction}] **${r.organizationName || 'Authority'}**: ${r.title}${r.amount ? ` (${[r.amount.toLocaleString(), r.currency].filter(Boolean).join(' ')})` : ''} — ${r.officialUrl}`;\nconst sections = [\n  `### Daily Gov Procurement & Corporate Filings Brief (${items.length} records)`,\n  procurement.length ? `\\n**Public Tenders & Awards (${procurement.length}):**\\n` + procurement.slice(0, 15).map(fmt).join('\\n') : '',\n  filings.length ? `\\n**SEC Corporate Filings (${filings.length}):**\\n` + filings.slice(0, 10).map(fmt).join('\\n') : '',\n].filter(Boolean).join('\\n');\nreturn [{ json: { totalRecords: items.length, procurementCount: procurement.length, filingsCount: filings.length, digestWebhookUrl: webhookUrl, digestMarkdown: sections } }];"
+        "jsCode": "const items = $input.all().map((i) => i.json).filter((r) => r && (r.title || r.recordId));\nif (items.length === 0) return [];\nconst webhookUrl = String($('Configure Search Filters & Webhook').first().json.digestWebhookUrl || '').trim();\nconst procurement = items.filter((r) => r.recordType !== 'corporate_filing');\nconst filings = items.filter((r) => r.recordType === 'corporate_filing');\nconst fmt = (r) => {\n  const src = String(r.source || 'unknown').toUpperCase();\n  const amt = r.amount ? ` (${[r.amount.toLocaleString(), r.currency].filter(Boolean).join(' ')})` : '';\n  const cpv = Array.isArray(r.classifications) && r.classifications.length ? ` | CPV: ${r.classifications.slice(0, 2).join(', ')}` : '';\n  const deadline = r.deadlineDate ? ` | Due: ${r.deadlineDate}` : '';\n  const pub = r.publishedDate ? ` | Pub: ${r.publishedDate}` : '';\n  return `- [${src} | ${r.jurisdiction || 'N/A'}] ${r.organizationName || 'Authority'}: ${r.title}${amt}${cpv}${deadline}${pub} — ${r.officialUrl}`;\n};\nconst sections = [\n  `Daily Gov Procurement & Corporate Filings Brief (${items.length} records)`,\n  procurement.length ? `\\nPublic Tenders & Awards (${procurement.length}):\\n` + procurement.slice(0, 15).map(fmt).join('\\n') : '',\n  filings.length ? `\\nSEC Corporate Filings (${filings.length}):\\n` + filings.slice(0, 10).map(fmt).join('\\n') : '',\n].filter(Boolean).join('\\n');\nreturn [{ json: { totalRecords: items.length, procurementCount: procurement.length, filingsCount: filings.length, digestWebhookUrl: webhookUrl, digestMarkdown: sections } }];"
       },
       "id": "format-brief",
       "name": "Compile Categorized Markdown Brief",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1440, 290]
+      "position": [
+        1440,
+        290
+      ]
     },
     {
       "parameters": {
@@ -188,7 +250,10 @@
               "id": "has-digest-webhook",
               "leftValue": "={{ $json.digestWebhookUrl.startsWith('https://') && !$json.digestWebhookUrl.includes('REPLACE/WITH/YOUR_WEBHOOK') }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "equals" }
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -198,7 +263,10 @@
       "name": "Is Digest Webhook Configured?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [1680, 290]
+      "position": [
+        1680,
+        290
+      ]
     },
     {
       "parameters": {
@@ -206,7 +274,7 @@
         "url": "={{ $json.digestWebhookUrl }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.digestMarkdown) }}\n}",
+        "jsonBody": "={{ JSON.stringify($json.digestWebhookUrl.toLowerCase().includes('discord.com/api/webhooks/') || $json.digestWebhookUrl.toLowerCase().includes('discordapp.com/api/webhooks/') ? { content: $json.digestMarkdown.length > 1950 ? $json.digestMarkdown.slice(0, 1947) + '...' : $json.digestMarkdown } : { text: $json.digestMarkdown }) }}",
         "options": {
           "timeout": 30000
         }
@@ -215,31 +283,89 @@
       "name": "Send Daily Intelligence Digest",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1920, 290]
+      "position": [
+        1920,
+        290
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
     "Daily Morning Trigger": {
-      "main": [[{ "node": "Configure Search Filters & Webhook", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Configure Search Filters & Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Configure Search Filters & Webhook": {
-      "main": [[{ "node": "Fetch Unified Non-PII Gov & SEC Records", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Fetch Unified Non-PII Gov & SEC Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Fetch Unified Non-PII Gov & SEC Records": {
-      "main": [[{ "node": "Split Normalized Records", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Split Normalized Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Split Normalized Records": {
-      "main": [[{ "node": "Deduplicate Records", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Deduplicate Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Deduplicate Records": {
-      "main": [[{ "node": "Compile Categorized Markdown Brief", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Compile Categorized Markdown Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Compile Categorized Markdown Brief": {
-      "main": [[{ "node": "Is Digest Webhook Configured?", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Is Digest Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Is Digest Webhook Configured?": {
       "main": [
-        [{ "node": "Send Daily Intelligence Digest", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Send Daily Intelligence Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     }

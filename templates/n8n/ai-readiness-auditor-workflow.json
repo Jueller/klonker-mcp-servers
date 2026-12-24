@@ -12,7 +12,10 @@
       "name": "Overview Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-320, 40]
+      "position": [
+        -320,
+        40
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Section 1 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [180, 140]
+      "position": [
+        180,
+        140
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Section 2 Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [940, 140]
+      "position": [
+        940,
+        140
+      ]
     },
     {
       "parameters": {
@@ -51,19 +60,30 @@
       "name": "Setup Reminder Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [600, 500]
+      "position": [
+        600,
+        500
+      ]
     },
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "weeks", "weeksInterval": 1 }]
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1
+            }
+          ]
         }
       },
       "id": "trigger-weekly",
       "name": "Weekly SEO Audit Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [220, 290]
+      "position": [
+        220,
+        290
+      ]
     },
     {
       "parameters": {
@@ -75,8 +95,18 @@
               "value": "={{ ['example.com', 'docs.apify.com', 'cloudflare.com'] }}",
               "type": "array"
             },
-            { "id": "cfg2", "name": "maxSitemapUrlsToSample", "value": 10, "type": "number" },
-            { "id": "cfg3", "name": "maxChildSitemaps", "value": 5, "type": "number" },
+            {
+              "id": "cfg2",
+              "name": "maxSitemapUrlsToSample",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "cfg3",
+              "name": "maxChildSitemaps",
+              "value": 5,
+              "type": "number"
+            },
             {
               "id": "cfg4",
               "name": "alertWebhookUrl",
@@ -90,7 +120,10 @@
       "name": "Define Target Domains & Alert Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [440, 290]
+      "position": [
+        440,
+        290
+      ]
     },
     {
       "parameters": {
@@ -109,7 +142,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"maxSitemapUrlsToSample\": {{ $json.maxSitemapUrlsToSample }},\n  \"maxChildSitemaps\": {{ $json.maxChildSitemaps }}\n}",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify(($json.domains || []).slice(0, 50)) }},\n  \"maxSitemapUrlsToSample\": {{ $json.maxSitemapUrlsToSample }},\n  \"maxChildSitemaps\": {{ $json.maxChildSitemaps }}\n}",
         "options": {
           "timeout": 60000
         }
@@ -118,13 +151,17 @@
       "name": "Run AI-Readiness Auditor (256 MB Standby)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [680, 290],
+      "position": [
+        680,
+        290
+      ],
       "credentials": {
         "httpBearerAuth": {
           "id": "APIFY_API_TOKEN_CRED",
           "name": "Apify API Token (Bearer)"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -135,18 +172,24 @@
       "name": "Split Domain Audits",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
-      "position": [980, 290]
+      "position": [
+        980,
+        290
+      ]
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const item = $input.item.json;\nconst score = item.aiReadinessScore ?? 0;\nconst broken = item.summary?.brokenUrlCount ?? 0;\nconst hasLlms = Boolean(item.llmsTxt?.exists);\nlet severity = 'healthy';\nif (broken > 0 || score < 60) severity = 'critical';\nelse if (score < 85 || !hasLlms) severity = 'warning';\nreturn {\n  json: {\n    domain: item.domain,\n    severity,\n    aiReadinessScore: score,\n    brokenUrlCount: broken,\n    llmsTxtExists: hasLlms,\n    canonicalUrl: item.homepage?.canonicalUrl || '',\n    aiBotsAllowed: item.robots?.aiBotsAllowedCount ?? 0,\n    issues: item.issues ?? [],\n    needsAlert: severity !== 'healthy',\n  },\n};"
+        "jsCode": "const item = $input.item.json;\nif (!item || !item.domain) return [];\nconst score = typeof item.aiReadinessScore === 'number' ? item.aiReadinessScore : null;\nconst broken = typeof item.summary?.brokenUrlCount === 'number' ? item.summary.brokenUrlCount : 0;\nconst hasLlms = Boolean(item.llmsTxt?.exists);\nconst isPlatformDefault = Boolean(item.llmsTxt?.isPlatformDefault);\nlet severity = 'healthy';\nif (broken > 0 || (score !== null && score < 60)) severity = 'critical';\nelse if ((score !== null && score < 85) || !hasLlms || isPlatformDefault) severity = 'warning';\nreturn {\n  json: {\n    domain: item.domain,\n    severity,\n    aiReadinessScore: score,\n    brokenUrlCount: broken,\n    llmsTxtExists: hasLlms,\n    llmsTxtIsPlatformDefault: isPlatformDefault,\n    canonicalUrl: item.homepage?.canonicalUrl || '',\n    aiBotsAllowed: item.robots?.aiBotsAllowedCount ?? null,\n    issues: Array.isArray(item.issues) ? item.issues : [],\n    needsAlert: severity !== 'healthy',\n  },\n};"
       },
       "id": "classify-severity",
       "name": "Classify SEO & GEO Severity",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, 290]
+      "position": [
+        1200,
+        290
+      ]
     },
     {
       "parameters": {
@@ -162,7 +205,10 @@
               "id": "needs-alert",
               "leftValue": "={{ $json.needsAlert }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "equals" }
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -172,18 +218,24 @@
       "name": "Keep Domains Needing Action",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
-      "position": [1420, 290]
+      "position": [
+        1420,
+        290
+      ]
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const rows = $input.all().map((i) => i.json);\nif (rows.length === 0) return [];\nconst webhookUrl = String($('Define Target Domains & Alert Config').first().json.alertWebhookUrl || '').trim();\nconst lines = rows.map((r) => `- [${r.severity.toUpperCase()}] **${r.domain}**: score ${r.aiReadinessScore}/100, broken=${r.brokenUrlCount}, llms.txt=${r.llmsTxtExists}, issues=${r.issues.join(', ') || 'none'}`);\nreturn [{ json: { alertCount: rows.length, alertWebhookUrl: webhookUrl, digestMarkdown: `Weekly AI-Readiness & Technical SEO Digest (${rows.length} sites need action):\\n` + lines.join('\\n') } }];"
+        "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r && r.domain);\nif (rows.length === 0) return [];\nconst webhookUrl = String($('Define Target Domains & Alert Config').first().json.alertWebhookUrl || '').trim();\nconst lines = rows.map((r) => `- [${r.severity.toUpperCase()}] ${r.domain}: score ${r.aiReadinessScore ?? 'N/A'}/100, broken=${r.brokenUrlCount}, llms.txt=${r.llmsTxtExists}${r.llmsTxtIsPlatformDefault ? ' (platform default)' : ''}, issues=${r.issues.join(', ') || 'none'}`);\nreturn [{ json: { alertCount: rows.length, alertWebhookUrl: webhookUrl, digestMarkdown: `Weekly AI-Readiness & Technical SEO Digest (${rows.length} sites need action):\\n` + lines.join('\\n') } }];"
       },
       "id": "build-digest",
       "name": "Format Consolidated SEO Digest",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1640, 290]
+      "position": [
+        1640,
+        290
+      ]
     },
     {
       "parameters": {
@@ -199,7 +251,10 @@
               "id": "has-webhook",
               "leftValue": "={{ $json.alertWebhookUrl.startsWith('https://') && !$json.alertWebhookUrl.includes('REPLACE/WITH/YOUR_WEBHOOK') }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "equals" }
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -209,7 +264,10 @@
       "name": "Is Alert Webhook Configured?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [1860, 290]
+      "position": [
+        1860,
+        290
+      ]
     },
     {
       "parameters": {
@@ -217,7 +275,7 @@
         "url": "={{ $json.alertWebhookUrl }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.digestMarkdown) }}\n}",
+        "jsonBody": "={{ JSON.stringify($json.alertWebhookUrl.toLowerCase().includes('discord.com/api/webhooks/') || $json.alertWebhookUrl.toLowerCase().includes('discordapp.com/api/webhooks/') ? { content: $json.digestMarkdown.length > 1950 ? $json.digestMarkdown.slice(0, 1947) + '...' : $json.digestMarkdown } : { text: $json.digestMarkdown }) }}",
         "options": {
           "timeout": 30000
         }
@@ -226,34 +284,100 @@
       "name": "Post SEO Digest Webhook",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2100, 290]
+      "position": [
+        2100,
+        290
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
     "Weekly SEO Audit Schedule": {
-      "main": [[{ "node": "Define Target Domains & Alert Config", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Define Target Domains & Alert Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Define Target Domains & Alert Config": {
-      "main": [[{ "node": "Run AI-Readiness Auditor (256 MB Standby)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Run AI-Readiness Auditor (256 MB Standby)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Run AI-Readiness Auditor (256 MB Standby)": {
-      "main": [[{ "node": "Split Domain Audits", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Split Domain Audits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Split Domain Audits": {
-      "main": [[{ "node": "Classify SEO & GEO Severity", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Classify SEO & GEO Severity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Classify SEO & GEO Severity": {
-      "main": [[{ "node": "Keep Domains Needing Action", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Keep Domains Needing Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Keep Domains Needing Action": {
-      "main": [[{ "node": "Format Consolidated SEO Digest", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Format Consolidated SEO Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Format Consolidated SEO Digest": {
-      "main": [[{ "node": "Is Alert Webhook Configured?", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Is Alert Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Is Alert Webhook Configured?": {
       "main": [
-        [{ "node": "Post SEO Digest Webhook", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Post SEO Digest Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     }

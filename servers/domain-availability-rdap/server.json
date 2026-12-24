@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Jueller/klonker-domain-availability-rdap",
   "title": "Klonker Bulk Domain Availability & Non-PII RDAP/DNS Checker",
-  "description": "Bulk domain availability & Non-PII RDAP/DNS expiry checker with brand baseName x TLD expansion.",
-  "version": "1.0.4",
+  "description": "Bulk domain availability & RDAP/DNS expiry checker (~1,205 TLDs) with baseNames x tlds expansion (zero contact PII).",
+  "version": "1.0.8",
   "websiteUrl": "https://apify.com/klonker/domain-availability-rdap",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",

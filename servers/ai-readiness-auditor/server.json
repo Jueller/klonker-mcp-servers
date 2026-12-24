@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Jueller/klonker-ai-readiness-auditor",
   "title": "Klonker AI-Readiness & Technical SEO Auditor",
-  "description": "Audit robots.txt AI crawlers, llms.txt, XML sitemaps, broken links & canonicals (Non-PII, 256 MB).",
-  "version": "1.0.11",
+  "description": "Raw-HTTP SEO & AI-crawler audit: robots.txt (10 AI bots), llms.txt (flags Shopify defaults), .xml.gz sitemaps & canonicals.",
+  "version": "1.0.14",
   "websiteUrl": "https://apify.com/klonker/ai-readiness-auditor",
   "repository": {
     "url": "https://github.com/Jueller/klonker-mcp-servers",
